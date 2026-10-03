@@ -1371,9 +1371,9 @@ def build_interior():
 
         # Start the west run beyond the existing bedroom doorway.
         block('west backing',(371,603,374,730),fz,2.65,paint)
-        block('rear backing',(374,730,617,733),fz,2.65,paint)
+        block('rear backing',(374,730,592,733),fz,2.65,paint)
         block('west backsplash',(374,604,374.8,729),.945,1.49,splash)
-        block('rear backsplash',(375,729,560,729.8),.945,1.49,splash)
+        block('rear backsplash',(375,729,535,729.8),.945,1.49,splash)
 
         for y in range(609,729,12):
             center = Vector(pt((375,y),1.18))
@@ -1382,7 +1382,7 @@ def build_interior():
             mesh('Kitchen backsplash diamond',
                  [tuple(center+Vector(v)) for v in offsets],
                  [(0,1,2,3)],hardware,cg)
-        for x in range(385,558,12):
+        for x in range(385,533,12):
             center = Vector(pt((x,728.8),1.18))
             offsets = ((-.035,0,0),(0,0,.045),
                        (.035,0,0),(0,0,-.045))
@@ -1403,12 +1403,12 @@ def build_interior():
         soft(block('west rear granite',(372,672,409,732),
                    .905,.945,granite))
 
-        for a,b in ((409,451),(451,493),(493,535),
-                    (535,560)):
+        # Omit the final 25px cabinet bay to widen the pantry-side walk.
+        for a,b in ((409,451),(451,493),(493,535)):
             unit('rear base',((a+b)/2,699),(b-a)*SCALE,'north')
             unit('rear upper',((a+b)/2,712),(b-a)*SCALE,
                  'north',depth=.34,low=1.49,high=2.40)
-        soft(block('rear granite',(409,696,561,732),
+        soft(block('rear granite',(409,696,536,732),
                    .905,.945,granite))
 
         # Stainless range and over-range microwave on photograph's right.
@@ -1434,6 +1434,7 @@ def build_interior():
              depth=.34,low=2.01,high=2.40)
 
         # Back-left refrigerator: paired doors, dispenser and freezer drawer.
+        fridge_before = set(root.all_objects)
         block('refrigerator carcass',(563,687,615,729),fz,2.12,dark,fg)
         for a,b in ((564,588),(589,614)):
             soft(block('refrigerator door',(a,685,b,687),
@@ -1450,6 +1451,13 @@ def build_interior():
         block('fridge right filler',(615,688,617,731),fz,2.42)
         unit('fridge bridge',(589,712),52*SCALE,'north',
              depth=.34,low=2.16,high=2.40)
+
+        # Move the entire fridge assembly, including bridge and hardware,
+        # into the removed cabinet bay without changing appliance dimensions.
+        fridge_shift_x = -25*SCALE
+        for ob in set(root.all_objects)-fridge_before:
+            ob.location.x += fridge_shift_x
+        root['kitchen_fridge_shift_x'] = fridge_shift_x
 
         # Photo-reference desk and pantry on the KITCHEN (west) face of
         # the living divider. Facing east, photo-right is increasing plan Y.
@@ -1660,13 +1668,13 @@ def build_interior():
 
         # Soffits and recessed lenses; leave scene lighting unchanged.
         block('west soffit',(370,601,400,735),2.43,2.68)
-        block('rear soffit',(400,704,618,735),2.43,2.68)
+        block('rear soffit',(400,704,593,735),2.43,2.68)
         lens = material('Kitchen warm downlight lenses',(1.0,.84,.53),.25)
         shader = lens.node_tree.nodes.get('Principled BSDF')
         shader.inputs['Emission Color'].default_value = (1.0,.78,.43,1)
         shader.inputs['Emission Strength'].default_value = 2.0
         lights = [(397,y) for y in (614,650,690,720)]
-        lights += [(x,707) for x in (438,480,524,587)]
+        lights += [(x,707) for x in (438,480,524,562)]
         for p in lights:
             oval('Kitchen downlight rim',p,.066,.066,
                  [(2.419,1),(2.432,1)],metal,cg)
