@@ -325,14 +325,8 @@ rear_door = xy((636,84))
 ribbon('Rear cage door landing',[(rear_door[0],rear_door[1]+.01),
         (rear_door[0],rear_door[1]+1.12)],1.05)
 
-if MAKE_STREET:
-    prism('Street context',[(x0-4,y0-7),(x1+4,y0-7),(x1+4,y0-.08),(x0-4,y0-.08)],
-          -.25,-.095,asphalt)
-    # Leave an actual dropped curb opening at the driveway mouth.
-    for a,b in [(x0-4,-19.4),(-13.1,x1+4)]:
-        prism('Street curb',[(a,y0-.32),(b,y0-.32),(b,y0),(a,y0)],-.17,.005,concrete)
-    prism('Driveway dropped curb', [(-19.4,y0-.32),(-13.1,y0-.32),
-          (-13.1,y0),(-19.4,y0)],-.17,PAVING_Z,concrete)
+# The former straight street strip is replaced by build_neighborhood_roads()
+# at the end of this script. Driveway coordinates stay unchanged.
 
 # -------------------------- sculpted mulch beds --------------------------
 beds = {}
@@ -1285,6 +1279,412 @@ def add_backyard_photo_planting():
 
 
 add_backyard_photo_planting()
+
+# -------------------------- satellite-inspired neighborhood roads --------------------------
+# The red strokes in the supplied 1225 x 711 aerial are tracing guides,
+# NOT painted road markings. Geometry is manually traced, not surveyed.
+# Three branches: northwest sweeping approach, east frontage road, and the
+# curved south/southwest branch. No invented connection outside the image.
+ROAD_TRACE_METERS_PER_PIXEL = .18
+ROAD_TRACE_ROTATION = math.atan2(20.0,98.0)
+ROAD_JUNCTION = (-27.0,-18.50)
+ROAD_WIDTH = 6.36
+ROAD_SURFACE_Z = -.095
+MAKE_ROAD_SIDEWALKS = True
+MAKE_ROAD_CONTEXT_GROUND = True
+MAKE_ROAD_STOP_BAR = True
+
+
+def build_neighborhood_roads():
+    if not MAKE_STREET:
+        return
+    for group in ('Road network','Road sidewalks','Road verge context'):
+        col = bpy.data.collections.new(PREFIX+'_'+group.replace(' ','_'))
+        root.children.link(col)
+        groups[group] = col
+    road_group = 'Road network'
+    walk_group = 'Road sidewalks'
+    verge_group = 'Road verge context'
+    half = ROAD_WIDTH/2
+    road_z = ROAD_SURFACE_Z
+    junction = Vector(ROAD_JUNCTION)
+
+    def smoothstep(t):
+        t = max(0,min(1,t))
+        return t*t*(3-2*t)
+
+    def trace_point(p,fit_frontage=False):
+        # Local similarity transform around the pictured three-way junction.
+        # Fit the already modeled 4690 frontage locally: the house, driveway,
+        # sign and all planting retain their established world coordinates.
+        dx,dy = p[0]-472,423-p[1]
+        c,s = math.cos(ROAD_TRACE_ROTATION),math.sin(ROAD_TRACE_ROTATION)
+        x = junction.x+ROAD_TRACE_METERS_PER_PIXEL*(dx*c+dy*s)
+        y = junction.y+ROAD_TRACE_METERS_PER_PIXEL*(-dx*s+dy*c)
+        if fit_frontage:
+            weight = smoothstep((x+55)/20)*(1-smoothstep((x-20)/20))
+            y = y*(1-weight)+junction.y*weight
+        return Vector((x,y))
+
+    def trace_curve(segments,fit_frontage=False):
+        points = []
+        for controls in segments:
+            sampled = bezier(*controls,steps=48)
+            points.extend([trace_point(p,fit_frontage) for p in (sampled if not points else sampled[1:])])
+        return points
+
+    # Cubic centerline controls traced from the red aerial annotations.
+    main = trace_curve([
+        ((16,173),(42,211),(205,247),(292,294)),
+        ((292,294),(377,330),(398,372),(431,400)),
+        ((431,400),(449,418),(451,423),(472,423)),
+        ((472,423),(509,424),(544,410),(570,403)),
+        ((570,403),(622,391),(674,372),(710,364)),
+        ((710,364),(759,348),(794,336),(845,337)),
+        ((845,337),(927,334),(1019,336),(1085,338)),
+        ((1085,338),(1155,342),(1179,343),(1220,314)),
+    ],True)
+    south = trace_curve([
+        ((472,423),(450,444),(459,484),(460,515)),
+        ((460,515),(462,552),(461,578),(448,605)),
+        ((448,605),(431,647),(407,677),(365,701)),
+    ])
+
+    def resample(points,spacing=.65):
+        # Uniform-distance sampling gives smooth curbs and avoids crowding
+        # vertices where a Bezier parameterization moves more slowly.
+        out = [points[0].copy()]
+        accumulated = 0.0
+        for a,b in zip(points,points[1:]):
+            delta = b-a
+            length = delta.length
+            if length < 1e-9:
+                continue
+            distance = spacing-accumulated
+            while distance < length:
+                out.append(a+delta*(distance/length))
+                distance += spacing
+            accumulated = length-(distance-spacing)
+        if (points[-1]-out[-1]).length > 1e-5:
+            out.append(points[-1].copy())
+        return out
+    main,south = resample(main),resample(south)
+
+    def open_offsets(points,distance):
+        left,right = [],[]
+        for i,p in enumerate(points):
+            tangent = (points[min(i+1,len(points)-1)]-points[max(0,i-1)]).normalized()
+            normal = Vector((-tangent.y,tangent.x))*distance
+            left.append(p+normal); right.append(p-normal)
+        return left,right
+
+    # ROAD FILL FIX: never send a long, almost-collinear road outline to
+    # tessellate_polygon(), and never boolean-union coplanar road surfaces.
+    # Build short, explicit triangle pairs across the full width instead.
+    # Three trimmed arm mouths share their vertices with one filled junction.
+    junction_radius = 7.5
+    nearest = min(range(len(main)),key=lambda i:(main[i]-junction).length_squared)
+    paths = [[junction.copy()]+list(reversed(main[:nearest+1])),
+             [junction.copy()]+main[nearest:],
+             [junction.copy()]+south[1:]]
+
+    def trim_at_junction(path):
+        for i in range(1,len(path)):
+            if (path[i]-junction).length <= junction_radius:
+                continue
+            a,b = path[i-1],path[i]
+            delta = b-a
+            rel = a-junction
+            aa = delta.length_squared
+            bb = 2*rel.dot(delta)
+            cc = rel.length_squared-junction_radius*junction_radius
+            t = (-bb+math.sqrt(max(0,bb*bb-4*aa*cc)))/(2*aa)
+            start = a+delta*max(0,min(1,t))
+            result = [start]+path[i:]
+            # Discard an accidentally repeated interpolation endpoint.
+            return [result[0]]+[p for j,p in enumerate(result[1:],1)
+                                 if (p-result[j-1]).length > .00001]
+        raise RuntimeError('Road arm is shorter than the junction radius.')
+
+    arms = []
+    for path in paths:
+        points = trim_at_junction(path)
+        left,right = open_offsets(points,half)
+        direction = (points[1]-points[0]).normalized()
+        radial = points[0]-junction
+        arms.append((math.atan2(radial.y,radial.x),points,left,right,direction))
+    arms.sort(key=lambda arm:arm[0])
+    surface_xy,surface_faces = [],[]
+    vertex_lookup = {}
+
+    def vertex(p):
+        key = (round(float(p[0]),6),round(float(p[1]),6))
+        if key not in vertex_lookup:
+            vertex_lookup[key] = len(surface_xy)
+            surface_xy.append(key)
+        return vertex_lookup[key]
+
+    def triangle(a,b,c):
+        ids = (vertex(a),vertex(b),vertex(c))
+        if len(set(ids)) != 3:
+            return
+        pa,pb,pc = (surface_xy[i] for i in ids)
+        signed = (pb[0]-pa[0])*(pc[1]-pa[1])-(pb[1]-pa[1])*(pc[0]-pa[0])
+        if abs(signed)<1e-10:
+            return
+        if signed<0:
+            ids = (ids[0],ids[2],ids[1])
+        surface_faces.append(ids)
+
+    # Every longitudinal section has TWO actual top triangles, even along
+    # the perfectly straight frontage where the old polygon fill disappeared.
+    for angle,points,left,right,direction in arms:
+        for i in range(len(points)-1):
+            triangle(left[i],right[i],right[i+1])
+            triangle(left[i],right[i+1],left[i+1])
+
+    # Walk counterclockwise around the junction: across each arm mouth,
+    # then a smooth curb-return curve to the next mouth. The east/west
+    # frontage return stays straight, preserving the driveway's alignment.
+    junction_outline = []
+    for i,arm in enumerate(arms):
+        angle,points,left,right,direction = arm
+        nxt = arms[(i+1)%len(arms)]
+        a,b = left[0],nxt[3][0]
+        junction_outline.extend([right[0],left[0]])
+        lead = min(3.2,(b-a).length*.34)
+        controls = [a,a-direction*lead,b-nxt[4]*lead,b]
+        junction_outline.extend(Vector(p) for p in
+                                bezier(*(tuple(v) for v in controls),steps=18)[1:-1])
+    for a,b in zip(junction_outline,junction_outline[1:]+junction_outline[:1]):
+        da,db = a-junction,b-junction
+        if da.x*db.y-da.y*db.x <= 1e-7:
+            raise RuntimeError('Junction corner folds across its center; check road controls.')
+        triangle(junction,a,b)
+
+    # Read the perimeter from shared TRIANGLE edges, not from a destructive
+    # Boolean result. All interior edges must occur twice in opposite senses.
+    edge_uses = {}
+    area = 0.0
+    for face in surface_faces:
+        a,b,c = (surface_xy[i] for i in face)
+        area += ((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))*.5
+        for a,b in zip(face,face[1:]+face[:1]):
+            edge_uses.setdefault((min(a,b),max(a,b)),[]).append((a,b))
+    perimeter = []
+    for uses in edge_uses.values():
+        if len(uses)==1:
+            perimeter.append(uses[0])
+        elif len(uses)!=2 or uses[0] != tuple(reversed(uses[1])):
+            raise RuntimeError('Road surface contains an overlapping or non-manifold edge.')
+    next_vertex = {}
+    incoming = {}
+    for a,b in perimeter:
+        if a in next_vertex or b in incoming:
+            raise RuntimeError('Road surface perimeter branches unexpectedly.')
+        next_vertex[a] = b
+        incoming[b] = a
+    if not next_vertex or set(next_vertex)!=set(incoming):
+        raise RuntimeError('Road surface contains an unclosed boundary.')
+    start = min(next_vertex)
+    boundary_ids = [start]
+    current = next_vertex[start]
+    while current!=start:
+        if current in boundary_ids:
+            raise RuntimeError('Road boundary repeats before closing.')
+        boundary_ids.append(current)
+        current = next_vertex[current]
+    if len(boundary_ids)!=len(perimeter):
+        raise RuntimeError('Road surface contains a hole or a disconnected arm.')
+    boundary = [Vector(surface_xy[i]) for i in boundary_ids]
+    reference_area = ROAD_WIDTH*sum((b-a).length for path in (main,south)
+                                   for a,b in zip(path,path[1:]))
+    if area < reference_area*.75:
+        raise RuntimeError('Road fill area is unexpectedly small.')
+    # Check sampled points down each centerline lie inside the filled shape.
+    for path in (main,south):
+        if any(not inside(p,boundary) for p in path[3:-3:9]):
+            raise RuntimeError('A road centerline sample falls outside the filled asphalt.')
+
+    def filled_road_solid(name,bottom,top,mat):
+        count = len(surface_xy)
+        verts = [(x,y,z) for z in (bottom,top) for x,y in surface_xy]
+        faces = [tuple(reversed(face)) for face in surface_faces]
+        faces += [tuple(i+count for i in face) for face in surface_faces]
+        faces += [(a,b,b+count,a+count) for a,b in perimeter]
+        ob = mesh(name,verts,faces,mat,road_group)
+        if ob.data.validate(verbose=False):
+            raise RuntimeError('Road mesh required repairs; inspect the surface definition.')
+        return ob
+
+    road = filled_road_solid('Continuous three-way neighborhood road',-.27,road_z,asphalt)
+    road['Construction'] = 'Explicit full-width triangles and shared filled junction; no road Boolean unions'
+    road['Top triangle count'] = len(surface_faces)
+    road['Filled area square meters'] = area
+    road['Fill checks'] = 'Single perimeter; no holes; matched internal edges; centerline samples covered'
+    # Insert exact cuts at both 4690 driveway jambs before creating curbs.
+    split = []
+    for a,b in zip(boundary,boundary[1:]+boundary[:1]):
+        split.append(a)
+        cuts = []
+        if abs(b.x-a.x)>1e-8:
+            for x in (-19.4,-13.1):
+                t = (x-a.x)/(b.x-a.x)
+                if 1e-6<t<1-1e-6:
+                    p = a.lerp(b,t)
+                    if p.y > -16:
+                        cuts.append((t,p))
+        split.extend(p for t,p in sorted(cuts,key=lambda item:item[0]))
+    boundary = split
+
+    def offset_loop(poly,distance):
+        result = []
+        for i,p in enumerate(poly):
+            before = (p-poly[i-1]).normalized()
+            after = (poly[(i+1)%len(poly)]-p).normalized()
+            n0 = Vector((before.y,-before.x))
+            n1 = Vector((after.y,-after.x))
+            bisector = n0+n1
+            denominator = bisector.dot(n1)
+            move = bisector*(distance/max(.25,denominator))
+            if move.length > abs(distance)*3:
+                move = move.normalized()*abs(distance)*3
+            result.append(p+move)
+        return result
+
+    def cap_edge(a,b):
+        # Do not place a curb across the ends where the road leaves the image.
+        mid = (a+b)/2
+        return any((mid-tip).length < half+.06 and
+                   abs((b-a).normalized().dot(tangent)) < .20
+                   for tip,tangent in [(main[0],(main[1]-main[0]).normalized()),
+                                       (main[-1],(main[-1]-main[-2]).normalized()),
+                                       (south[-1],(south[-1]-south[-2]).normalized())])
+
+    def driveway_gap(a,b):
+        mid = (a+b)/2
+        return -19.40001 < mid.x < -13.09999 and mid.y > -16
+
+    def nearest_road_side(p):
+        best = None
+        for path in (main,south):
+            for a,b in zip(path,path[1:]):
+                d = b-a
+                t = max(0,min(1,(p-a).dot(d)/max(d.length_squared,1e-9)))
+                q = a+d*t
+                dist = (p-q).length_squared
+                if best is None or dist<best[0]:
+                    best = (dist,d.x*(p.y-q.y)-d.y*(p.x-q.x))
+        return best[1]
+
+    def perimeter_strip(name,inner,outer,z0,z1,selector,mat,group):
+        verts,faces = [],[]
+        n = len(inner)
+        for i in range(n):
+            j = (i+1)%n
+            if not selector(i,j):
+                continue
+            # Closed little sections share positions exactly; no long n-gon
+            # bridges the curved border or the omitted driveway opening.
+            poly = [inner[i],outer[i],outer[j],inner[j]]
+            area = sum(a.x*b.y-b.x*a.y for a,b in zip(poly,poly[1:]+poly[:1]))
+            if area < 0:
+                poly.reverse()
+            k = len(verts)
+            verts.extend([(p.x,p.y,z) for z in (z0,z1) for p in poly])
+            faces += [tuple(k+v for v in face) for face in
+                      [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]]
+        return mesh(name,verts,faces,mat,group)
+
+    curb_outer = offset_loop(boundary,.32)
+    def curb_allowed(i,j):
+        return not cap_edge(boundary[i],boundary[j]) and not driveway_gap(boundary[i],boundary[j])
+    perimeter_strip('Road continuous curved curbs',boundary,curb_outer,-.17,.005,
+                    curb_allowed,concrete,road_group)
+
+    # Keep the original driveway plane. Only its short curb-depth transition
+    # slopes down to the asphalt; there is no bump or mound in the driveway.
+    a,b = -19.4,-13.1
+    inner_y,outer_y = junction.y+half,SITE_BOUNDS[2]
+    apron_verts = [(a,inner_y,-.25),(b,inner_y,-.25),(b,outer_y,-.25),(a,outer_y,-.25),
+                   (a,inner_y,road_z),(b,inner_y,road_z),(b,outer_y,PAVING_Z),(a,outer_y,PAVING_Z)]
+    mesh('4690 driveway flush road transition',apron_verts,
+         [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],
+         concrete,road_group)
+
+    if MAKE_ROAD_CONTEXT_GROUND:
+        # Extend context AROUND the lot, not under its house or dry pool.
+        # Four tiles surround the original rectangle without overlapping it.
+        bx0 = min(p.x for p in boundary)-13
+        bx1 = max(p.x for p in boundary)+13
+        by0 = min(p.y for p in boundary)-14
+        by1 = max(SITE_BOUNDS[3]+8,max(p.y for p in boundary)+13)
+        sx0,sx1,sy0,sy1 = SITE_BOUNDS
+        areas = [('south',(bx0,by0,bx1,sy0)),('north',(bx0,sy1,bx1,by1)),
+                 ('west',(bx0,sy0,sx0,sy1)),('east',(sx1,sy0,bx1,sy1))]
+        context = []
+        for label,(a,b,c,d) in areas:
+            if c>a and d>b:
+                ob = prism('Neighborhood '+label+' grass context',[(a,b),(c,b),(c,d),(a,d)],
+                           -.36,LAWN_Z,grass,verge_group)
+                context.append(ob)
+        # A real road-shaped hole avoids turf covering asphalt, particularly
+        # at the rounded junction beside the west corner of the 4690 lot.
+        for ob in context+[terrain]:
+            # Reuse the verified triangulated road shell as the cutter.
+            # A long-outline prism could repeat the original missing-fill bug.
+            cutter = filled_road_solid('Temporary road ground exclusion',-1,1,None)
+            difference(ob,cutter)
+
+    if MAKE_ROAD_SIDEWALKS:
+        # Follow the opposite-lot sides visible in the aerial. Do not add a
+        # new sidewalk through 4690's front yard or across its driveway.
+        inner_walk = offset_loop(boundary,1.40)
+        outer_walk = offset_loop(boundary,2.80)
+        def walk_allowed(i,j):
+            if cap_edge(boundary[i],boundary[j]) or driveway_gap(boundary[i],boundary[j]):
+                return False
+            p = (boundary[i]+boundary[j])/2
+            if SITE_BOUNDS[0] <= p.x <= SITE_BOUNDS[1] and p.y > -16:
+                return False
+            return nearest_road_side(p) < 0
+        perimeter_strip('Neighborhood curving sidewalks',inner_walk,outer_walk,-.10,-.020,
+                        walk_allowed,concrete,walk_group)
+        # Concrete panel joints follow the same curved sidewalk envelope.
+        vv,ff = [],[]
+        distance = 0.0
+        for i,a in enumerate(boundary):
+            j = (i+1)%len(boundary)
+            distance += (boundary[j]-a).length
+            if distance < 1.75 or not walk_allowed(i,j):
+                continue
+            distance = 0.0
+            tangent = (boundary[j]-a).normalized()*.004
+            k = len(vv)
+            vv.extend([(p.x,p.y,-.0195) for p in
+                       (inner_walk[i]-tangent,outer_walk[i]-tangent,
+                        outer_walk[i]+tangent,inner_walk[i]+tangent)])
+            ff.append((k,k+1,k+2,k+3))
+        mesh('Sidewalk fine panel joints',vv,ff,jointmat,walk_group)
+
+    if MAKE_ROAD_STOP_BAR:
+        # Illustrative single white stop bar for the existing east-facing
+        # STOP sign. No center stripes: the aerial shows an unmarked street.
+        paint = material('Road weathered white paint',(.75,.75,.68),roughness=.9)
+        prism('Road stop bar beside existing sign',
+              [(-21.30,-18.25),(-20.98,-18.25),(-20.98,-15.65),(-21.30,-15.65)],
+              road_z,road_z+.002,paint,road_group)
+
+    road['Reference'] = 'User-supplied aerial with red road tracing; house 4690 retained in place'
+    road['Accuracy'] = 'Manual photo trace and estimated widths; frontage fitted to existing driveway'
+    road['Branches'] = 'Northwest approach, east frontage, south/southwest curve'
+    road['Continuous junction'] = True
+    root['Road network'] = 'Satellite-inspired three-way neighborhood roads, curved curbs and opposite-side sidewalks'
+    root['Road trace scale meters per pixel'] = ROAD_TRACE_METERS_PER_PIXEL
+    print('Neighborhood roads created; 4690 driveway, house, pool, trees and signs kept in place.')
+
+
+build_neighborhood_roads()
 
 # Reference-only metadata travels with the generated collection.
 root['Coordinate system'] = 'Meters; same xy() origin as house.py and pool.py; front -Y'
