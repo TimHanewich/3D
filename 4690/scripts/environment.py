@@ -1044,6 +1044,248 @@ def add_left_roadside_oak_island():
 
 add_left_roadside_oak_island()
 
+# -------------------------- backyard photo planting additions --------------------------
+# Six NEW palms plus the right-side privacy hedge. Existing palms, trees,
+# landscaping, house, pool and cage are not removed or repositioned.
+MAKE_REAR_ROYAL_PALMS = True
+MAKE_REAR_THREE_PALM_CLUSTER = True
+MAKE_RIGHT_CAGE_HEDGE = True
+# World meters: rear of cage is +Y; its right/east edge is +X.
+# Positions and heights are photo estimates, not a measured planting survey.
+REAR_ROYAL_PALMS = [(2.15,22.65,9.7), (3.85,23.25,10.6), (5.60,22.30,9.2)]
+REAR_FAN_PALM_CLUSTER = [(-5.8,22.7,4.5), (-3.8,24.2,5.3), (-6.6,25.0,3.9)]
+RIGHT_CAGE_HEDGE_HEIGHT = 2.55
+
+
+def add_backyard_photo_planting():
+    if not any((MAKE_REAR_ROYAL_PALMS,MAKE_REAR_THREE_PALM_CLUSTER,MAKE_RIGHT_CAGE_HEDGE)):
+        return
+    before = set(root.all_objects)
+    state = rng.getstate()
+    rng.seed(SEED+823)
+    group = 'Backyard photo additions'
+    col = bpy.data.collections.new(PREFIX+'_Backyard_photo_additions')
+    root.children.link(col)
+    groups[group] = col
+    cage_right,cage_rear = xy((1257,84))
+    door_y0 = xy((1257,376))[1]
+    door_y1 = xy((1257,324))[1]
+    royal_bark = material('Royal palm smooth silver gray trunk',(.36,.37,.32),
+                          (.58,.59,.51),5,.003)
+    crown_green = material('Royal palm green crownshaft',(.13,.25,.065),
+                           (.27,.40,.11),7,.003,roughness=.55)
+    scars = material('Royal palm subtle leaf scars',(.29,.31,.25),roughness=.7)
+    fan_bark = material('Rear fan palm coarse trunk',(.18,.12,.055),
+                        (.38,.28,.12),20,.017)
+    fan_boots = [material('Rear palm old leaf base %d'%i,color) for i,color in enumerate([
+        (.26,.18,.085),(.36,.27,.13),(.43,.34,.18)])]
+    hedge_dark = material('Poolside hedge shaded interior',(.026,.065,.018),
+                          (.064,.13,.027),13,.006)
+
+    def planting_bed(name,points):
+        # Match existing mulch; a tiny elevation offset avoids coplanar
+        # flicker where the new hedge bed meets the old east-rear island.
+        return prism(name,smooth_loop(points),LAWN_Z-.012,BED_Z+.002,mulch,group)
+
+    def crown_fronds(name,crown,reach,count=19):
+        verts,faces,ids = [],[],[]
+        for i in range(count):
+            a = i*2.399963+.15
+            u = Vector((math.cos(a),math.sin(a),0))
+            v = Vector((-math.sin(a),math.cos(a),0))
+            length = reach*rng.uniform(.82,1.06)
+            rise = rng.uniform(.9,1.75)
+            drop = rng.uniform(.65,1.45)
+            def mid(t):
+                return crown+u*length*t+Vector((0,0,rise*math.sin(math.pi*t*.92)-drop*t*t))
+            tube(name+' curved frond spine',[mid(j/16) for j in range(17)],
+                 [.027*(1-j/19) for j in range(17)],foliage[2],group,6)
+            for j in range(1,34):
+                t = j/34
+                center = mid(t)
+                leaflet_length = length*.26*math.sin(math.pi*t)**.65
+                for side in (-1,1):
+                    # Alternating tilt produces a full feather-shaped frond.
+                    tip = center+v*side*leaflet_length+u*leaflet_length*.22
+                    tip.z += leaflet_length*(.08 if j%3 == 0 else -.34)
+                    leaf(verts,faces,ids,center,tip,.025*(1-.50*t),rng.randrange(4))
+        for i in range(4):
+            a = i*math.tau/4
+            leaf(verts,faces,ids,crown,crown+Vector((.36*math.cos(a),.36*math.sin(a),1.65)),.075,3)
+        mesh(name+' long feather leaves',verts,faces,foliage,group,ids)
+
+    def royal_palm(index,x,y,height):
+        name = 'Rear royal palm %d'%index
+        # A gently swollen, smooth trunk and long green crownshaft distinguish
+        # these palms visually from the earlier slender front-yard palms.
+        shaft = 1.30
+        trunk_height = height-shaft
+        lean = Vector((rng.uniform(-.10,.10),rng.uniform(-.08,.08),0))
+        def axis(t):
+            return Vector((x,y,BED_Z+trunk_height*t))+lean*t*t
+        profile = [(0,.34),(.04,.30),(.16,.235),(.40,.255),(.65,.29),
+                   (.84,.25),(1,.205)]
+        tube(name+' smooth swollen trunk',[axis(t) for t,r in profile],
+             [r for t,r in profile],royal_bark,group,20)
+        # Restrained thin horizontal scars, grouped into one mesh per tree.
+        verts,faces = [],[]
+        for row in range(1,int(trunk_height/.28)):
+            t = row*.28/trunk_height
+            for (ta,ra),(tb,rb) in zip(profile,profile[1:]):
+                if ta <= t <= tb:
+                    radius = ra+(rb-ra)*(t-ta)/(tb-ta)+.0015
+                    break
+            center = axis(t)
+            k = len(verts)
+            for dz in (-.004,.004):
+                for j in range(20):
+                    a = j*math.tau/20
+                    verts.append(tuple(center+Vector((radius*math.cos(a),radius*math.sin(a),dz))))
+            faces += [(k+j,k+(j+1)%20,k+(j+1)%20+20,k+j+20) for j in range(20)]
+        mesh(name+' fine growth rings',verts,faces,scars,group,smooth=True)
+        top = axis(1)
+        crown = top+Vector((lean.x*.1,lean.y*.1,shaft))
+        tube(name+' green crownshaft',[top,top+Vector((0,0,shaft*.5)),crown],
+             [.218,.20,.155],crown_green,group,20)
+        if MAKE_TREE_CROWNS:
+            crown_fronds(name,crown,3.1,20)
+
+    def fan_palm(index,x,y,height,lean):
+        name = 'Rear three-palm cluster palm %d'%index
+        base = Vector((x,y,BED_Z))
+        drift = Vector((lean[0],lean[1],0))
+        points = [base+drift*t*t+Vector((0,0,height*t)) for t in [i/16 for i in range(17)]]
+        tube(name+' thick textured trunk',points,
+             [.29-.08*i/16 for i in range(17)],fan_bark,group,16)
+        # Interlacing old leaf bases along the trunk, as in the circled group.
+        verts,faces,ids = [],[],[]
+        rows = int(height/.16)
+        for row in range(rows):
+            t = (row+.5)/rows
+            center = base+drift*t*t+Vector((0,0,height*t))
+            radius = .29-.08*t
+            for j in range(9):
+                a = j*math.tau/9+(row%2)*math.pi/9
+                radial = Vector((math.cos(a),math.sin(a),0))
+                tangent = Vector((-math.sin(a),math.cos(a),0))
+                k = len(verts)
+                verts.extend([tuple(center+radial*(radius+.018)+Vector((0,0,-.095))),
+                              tuple(center+radial*radius+tangent*.085),
+                              tuple(center+radial*(radius+.055)+Vector((0,0,.105))),
+                              tuple(center+radial*radius-tangent*.085),
+                              tuple(center+radial*(radius+.09))])
+                faces += [(k,k+1,k+4),(k+1,k+2,k+4),(k+2,k+3,k+4),(k+3,k,k+4)]
+                ids.extend([rng.randrange(3)]*4)
+        mesh(name+' overlapping rough leaf bases',verts,faces,fan_boots,group,ids)
+        if not MAKE_TREE_CROWNS:
+            return
+        crown = points[-1]
+        verts,faces,ids = [],[],[]
+        # Rounded fan crowns, intentionally different from the royal feathers.
+        for i in range(26):
+            a = i*2.399963
+            u = Vector((math.cos(a),math.sin(a),0))
+            side = Vector((-math.sin(a),math.cos(a),0))
+            tilt = -.35+(i%4)*.32
+            forward = u*math.cos(tilt)+Vector((0,0,math.sin(tilt)))
+            hub = crown+u*rng.uniform(.62,.95)+Vector((0,0,.18+.18*(i%3)))
+            tube(name+' stiff leaf stalk',[crown,crown.lerp(hub,.55)+Vector((0,0,.10)),hub],
+                 [.027,.020,.012],foliage[3],group,6)
+            length = rng.uniform(1.05,1.42)
+            for j in range(23):
+                angle = -1.23+2.46*j/22
+                direction = forward*math.cos(angle)+side*math.sin(angle)
+                tip = hub+direction*length*rng.uniform(.94,1.04)
+                tip.z -= .14*length
+                # Closely spaced folded blades read as a pleated, split fan.
+                leaf(verts,faces,ids,hub,tip,.064,rng.randrange(1,5))
+        mesh(name+' pleated fan leaves',verts,faces,foliage,group,ids)
+
+    def hedge_core(name,center,radii):
+        verts,faces = [],[]
+        rows,segments = 9,16
+        for row in range(rows):
+            phi = -math.pi/2+.035+(math.pi-.07)*row/(rows-1)
+            for j in range(segments):
+                a = j*math.tau/segments
+                r = 1+.035*math.sin(a*5+row)
+                verts.append((center[0]+radii[0]*math.cos(phi)*math.cos(a)*r,
+                              center[1]+radii[1]*math.cos(phi)*math.sin(a)*r,
+                              center[2]+radii[2]*math.sin(phi)))
+        for row in range(rows-1):
+            for j in range(segments):
+                a = row*segments+j; b = row*segments+(j+1)%segments
+                faces.append((a,b,b+segments,a+segments))
+        faces += [tuple(reversed(range(segments))),tuple(range((rows-1)*segments,rows*segments))]
+        return mesh(name,verts,faces,hedge_dark,group,smooth=True)
+
+    try:
+        if MAKE_PALMS and MAKE_REAR_ROYAL_PALMS:
+            assert all(y > cage_rear+2 for x,y,h in REAR_ROYAL_PALMS)
+            planting_bed('Rear royal palm group mulch',
+                         [(1.1,21.65),(5.9,21.2),(6.75,22.5),(5.1,24.35),
+                          (2.55,24.35),(1.05,23.30)])
+            for i,(x,y,height) in enumerate(REAR_ROYAL_PALMS,1):
+                royal_palm(i,x,y,height)
+        if MAKE_PALMS and MAKE_REAR_THREE_PALM_CLUSTER:
+            assert all(y > cage_rear+3 for x,y,h in REAR_FAN_PALM_CLUSTER)
+            planting_bed('Rear three-palm cluster shared mulch',
+                         [(-7.75,21.8),(-5.9,21.45),(-2.55,23.0),(-2.85,25.35),
+                          (-5.2,26.4),(-7.8,25.9)])
+            for i,((x,y,height),lean) in enumerate(zip(REAR_FAN_PALM_CLUSTER,
+                     [(-.18,-.08),(.18,.15),(-.28,.22)]),1):
+                fan_palm(i,x,y,height,lean)
+
+        if MAKE_SMALL_PLANTS and MAKE_RIGHT_CAGE_HEDGE:
+            # The cage's east door spans plan y=324..376. End the hedge
+            # beyond that opening, preserving the existing landing and a
+            # clear passage across the entire planting strip.
+            hedge_start = door_y1+.58
+            hedge_end = cage_rear+.82
+            hx = cage_right+1.62
+            planting_bed('Right cage dense hedge mulch strip',
+                         [(cage_right+.76,hedge_start),(hx+.90,hedge_start),
+                          (hx+.90,hedge_end),(cage_right+.76,hedge_end)])
+            count = max(3,math.ceil((hedge_end-hedge_start)/.62))
+            for i in range(count):
+                y = hedge_start+.55+(hedge_end-hedge_start-1.10)*i/(count-1)
+                height = RIGHT_CAGE_HEDGE_HEIGHT+.045*math.sin(i*1.8)
+                # Overlapping lobes and a shaded core form a thick leafy
+                # screen, not a row of tiny shrubs or a flat green panel.
+                clusters = [((hx,y,BED_Z+height*.52),(.59,.65,height*.47)),
+                            ((hx-.12,y-.17,BED_Z+height*.66),(.53,.52,height*.32)),
+                            ((hx+.12,y+.13,BED_Z+height*.65),(.51,.55,height*.33))]
+                for j,(center,radii) in enumerate(clusters):
+                    hedge_core('Right cage hedge %02d shaded core %d'%(i,j),
+                               center,tuple(v*.85 for v in radii))
+                leaf_cloud('Right cage hedge %02d dense foliage'%i,
+                           clusters,foliage[:4],group,density=750,size=.145)
+                tube('Right cage hedge woody stem',
+                     [(hx,y,BED_Z),(hx+.03,y,height*.70)],
+                     [.035,.012],bark,group,7)
+                # Conservative leaf envelope keeps all hedge growth outside
+                # the cage frame and away from the door/landing corridor.
+                assert hx-.85 > cage_right+.50
+                assert y-.80 > door_y1+.20
+            col['East access door clear Y interval'] = (door_y0,door_y1)
+            col['Hedge height meters'] = RIGHT_CAGE_HEDGE_HEIGHT
+
+        for ob in set(root.all_objects)-before:
+            if col not in list(ob.users_collection):
+                col.objects.link(ob)
+            for owner in list(ob.users_collection):
+                if owner != col:
+                    owner.objects.unlink(ob)
+        col['Reference'] = 'User pool photo: three tall royals, separate three fan palms, thick east cage hedge'
+        col['Royal palm count'] = 3 if MAKE_PALMS and MAKE_REAR_ROYAL_PALMS else 0
+        col['Cluster palm count'] = 3 if MAKE_PALMS and MAKE_REAR_THREE_PALM_CLUSTER else 0
+        col['Preserved'] = 'Existing scene planting, cage, doors, deck, dry pool and front yard'
+    finally:
+        rng.setstate(state)
+
+
+add_backyard_photo_planting()
+
 # Reference-only metadata travels with the generated collection.
 root['Coordinate system'] = 'Meters; same xy() origin as house.py and pool.py; front -Y'
 root['Accuracy'] = 'Photo-inspired estimated site, not survey or construction geometry'
