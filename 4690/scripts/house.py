@@ -811,6 +811,7 @@ def build_interior():
 
     paint = material('Interior warm white plaster', (.86,.84,.78), .82)
     wood = material('Interior oak flooring', (.43,.29,.16), .65, .002)
+    carpet = material('Interior warm neutral carpet', (.58,.53,.44), .95, .003)
     tile = material('Interior limestone tile', (.72,.69,.60), .65, .003)
     grout = material('Interior tile grout', (.48,.46,.40), .85)
     cabinet = material('Interior painted cabinetry', (.81,.80,.73), .48)
@@ -1034,15 +1035,11 @@ def build_interior():
         # The existing south wall at y=224 remains behind the sink.
 
     # Continuous finish, with room-specific inserts; all inserts share a level.
-    prism('Interior continuous oak finish',outline,.002,INTERIOR_FLOOR_Z,wood,
-          'Interior floors')
+    wood_base = prism('Interior continuous oak finish',outline,
+                      .002,fz-.002,wood,'Interior floors')
     tile_areas = [
-        ('Laundry service strip',[(300,730),(463,730),(463,813),(300,813)]),
-        ('Gallery and foyer',[(463,740),(1085,740),(1085,796),(900,796),
-                              (836,848),(836,902),(708,902),(708,848),
-                              (641,788),(524,788),(524,813),(463,813)]),
         ('Shared bath',[(160,431),(320,431),(320,548),(160,548)]),
-        ('Shared bath passage',[(320,431),(367,431),(367,548),(320,548)]),
+        # Bedroom-wing passage retains the continuous wood finish.
         # Continue to the bedroom threshold at y=740, and follow the
         # actual closet return/diagonal rather than stopping at y=796.
         ('Master bath',[(1032,796),(1085,796),(1085,740),(1162,740),
@@ -1094,9 +1091,20 @@ def build_interior():
                         joint(a,b)
                         start = None
         mesh(name+' tile joints',verts,faces,grout,'Interior floors')
-    prism('Garage concrete floor',[(160,758),(300,758),(300,813),(524,813),
-          (524,1240),(186,1240),(186,1067),(160,1067)],
-          INTERIOR_FLOOR_Z,fz,concrete,'Interior floors')
+    # Wood everywhere indoors except bathroom tile and these carpeted rooms.
+    # Bedroom 2 is the shared-bath bedroom WITHOUT the pool bathroom.
+    # Follow the room boundaries, including its recessed wardrobe.
+    carpet_areas = [
+        ('Bedroom 2',[(160,548),(367,548),(367,730),(300,730),
+                       (300,758),(160,758)]),
+        ('Master bedroom',[(972,540),(1100,414),(1257,414),
+                           (1257,740),(1085,740),(972,740)]),
+    ]
+    for name,poly in carpet_areas:
+        prism(name+' carpet floor',poly,INTERIOR_FLOOR_Z,fz-.002,
+              carpet,'Interior floors')
+    # Laundry, gallery, foyer, passages and garage retain the wood base.
+    # Exterior porch and lanai paving remain unchanged.
 
     # Fixtures use modeled hollow bowls, not solid blocks painted as sinks.
     def oval(name,p,rx,ry,levels,mat=ceramic,group='Interior fixtures'):
@@ -1299,25 +1307,67 @@ def build_interior():
                     door(name+' door',origin,-width/2+(i+.5)*w,
                          w-.008,bottom+.005,high-.005,facing)
 
-        # Oak replaces kitchen tile; laundry and gallery finishes stay intact.
-        floor_poly = [(367,500),(530,500),(607,440),(712,540),
-                      (680,578),(680,740),(463,740),(367,730)]
-        prism('Kitchen honey oak floor',floor_poly,
-              INTERIOR_FLOOR_Z,fz-.002,honey,'Interior floors')
+        # Extend the actual kitchen flooring throughout the wood areas:
+        # identical honey-oak palette, 7px board pitch, 57px length,
+        # direction and three-course stagger, on the original kitchen grid.
         boards = [
             material('Kitchen oak board %02d' % i,
                      (.52+i*.02,.27+i*.013,.075+i*.007),.42,.0007)
             for i in range(6)
         ]
-        for ix,x in enumerate(range(370,710,7)):
-            for y in range(383+(ix%3)*19,740,57):
-                a,b = x+.05,max(y+.05,440)
-                c,d = x+6.95,min(y+56.95,740)
-                corners = ((a,b),(c,b),(c,d),(a,d))
-                if d > b and all(inside(p,floor_poly) for p in corners):
-                    rect('Kitchen staggered oak plank',(a,b,c,d),
-                         fz-.002,fz-.001,boards[(ix+y//57)%6],
-                         'Interior floors')
+        verts,faces,indices = [],[],[]
+        xmin,xmax = min(p[0] for p in outline),max(p[0] for p in outline)
+        ymin,ymax = min(p[1] for p in outline),max(p[1] for p in outline)
+        for ix in range(math.floor((xmin-370)/7),
+                        math.ceil((xmax-370)/7)):
+            x = 370+ix*7
+            origin_y = 383+(ix%3)*19
+            for row in range(math.floor((ymin-origin_y)/57),
+                             math.ceil((ymax-origin_y)/57)):
+                y = origin_y+row*57
+                polygon = [(x+.05,y+.05),(x+6.95,y+.05),
+                           (x+6.95,y+56.95),(x+.05,y+56.95)]
+                start = len(verts)
+                verts.extend(pt(p,z) for z in (INTERIOR_FLOOR_Z,fz-.001)
+                             for p in polygon)
+                faces.extend(tuple(start+j for j in face) for face in
+                             [(0,3,2,1),(4,5,6,7),(0,1,5,4),
+                              (1,2,6,5),(2,3,7,6),(3,0,4,7)])
+                indices.extend([(ix+y//57)%6]*6)
+        floor = mesh('Continuous kitchen-style honey oak planks',
+                     verts,faces,None,'Interior floors')
+        for mat in boards:
+            floor.data.materials.append(mat)
+        for face,index in zip(floor.data.polygons,indices):
+            face.material_index = index
+
+        # Trim partial boards exactly at the footprint and finish boundaries,
+        # instead of dropping whole boards along angled walls or doorways.
+        cutter = prism('Wood footprint cutter',outline,-.1,.2,None,
+                       'Interior floors')
+        bpy.ops.object.select_all(action='DESELECT')
+        floor.select_set(True)
+        bpy.context.view_layer.objects.active = floor
+        mod = floor.modifiers.new('Clip wood to house footprint','BOOLEAN')
+        mod.operation = 'INTERSECT'
+        mod.solver = 'EXACT'
+        mod.object = cutter
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(cutter,do_unlink=True)
+        for name,poly in tile_areas+carpet_areas:
+            # Both layers must stop at the same finish boundary. Leaving
+            # the backing here creates a coplanar wood/tile or wood/carpet
+            # surface even after all of the visible planks are removed.
+            for target,label in ((floor,'plank'),(wood_base,'backing')):
+                difference(target,prism(name+' '+label+' exclusion',
+                                        poly,-.1,.2,None,'Interior floors'))
+        # Match the visible narrow joints to the kitchen's honey-oak base.
+        wood_base.data.materials.clear()
+        wood_base.data.materials.append(honey)
+        root['wood_floor_reference'] = (
+            'Original kitchen honey oak planks extended continuously; '
+            'bathrooms and carpeted bedrooms excluded'
+        )
 
         # Start the west run beyond the existing bedroom doorway.
         block('west backing',(371,603,374,730),fz,2.65,paint)
