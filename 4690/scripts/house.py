@@ -23,7 +23,7 @@ import math
 import random
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 # -------------------------- editable settings --------------------------
 SCALE = 13.0 * 0.3048 / 207.0
@@ -158,6 +158,18 @@ def beam(name, a, b, width, mat=trim, group='Trim', depth=None):
     return ob
 
 
+def swing_parts(objects, hinge, degrees):
+    # Rotate the complete leaf assembly about its vertical hinge line.
+    # Update first: newly created objects may still have stale world matrices.
+    bpy.context.view_layer.update()
+    hinge = Vector(hinge)
+    transform = (Matrix.Translation(hinge) @
+                 Matrix.Rotation(math.radians(degrees), 4, 'Z') @
+                 Matrix.Translation(-hinge))
+    for ob in objects:
+        ob.matrix_world = transform @ ob.matrix_world
+
+
 def difference(ob, cutter):
     bpy.ops.object.select_all(action='DESELECT')
     ob.select_set(True)
@@ -268,10 +280,9 @@ def double_entry(p, width=1.74, bottom=.055, spring=2.22, rise=.54):
     def rectangle(x0,x1,z0,z1):
         return [(x0,z0),(x1,z0),(x1,z1),(x0,z1)]
 
-    # Dark backing makes the narrow perimeter and meeting gaps legible.
-    facade_prism(name+' reveal',p,u2,
-                 rectangle(-width/2,width/2,bottom,spring),.018,0,shadow)
+    # Omit the solid backing so the open doorway is genuinely clear.
     for side, label in [(-1,'left'),(1,'right')]:
+        leaf_before = set(root.all_objects)
         x0, x1 = (-width/2+.055,-.008) if side < 0 else (.008,width/2-.055)
         z0, z1 = bottom+.012, spring-.045
         facade_prism(name+' '+label+' solid door',p,u2,
@@ -297,6 +308,9 @@ def double_entry(p, width=1.74, bottom=.055, spring=2.22, rise=.54):
                      q(handle_x,z,face*.115),.022,hardware,'Openings')
             beam(name+' '+label+' pull handle',q(handle_x,.96,face*.115),
                  q(handle_x,1.16,face*.115),.025,hardware,'Openings')
+
+        if side < 0:
+            swing_parts(set(root.all_objects)-leaf_before, q(x0,0,0), -95)
 
     # Glazing exists only in the fanlight above the two rectangular leaves.
     fanlight = [(width/2*math.cos(math.pi*i/28),
@@ -347,7 +361,8 @@ def pool_bath_door():
     finish = material('Pool bath door ivory paint', (.83, .81, .70), .40)
     hardware = material('Pool bath door bronze hardware', (.16, .105, .045), .28)
     hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
-    facade_prism(name+' dark reveal',p,u2,profile,.018,0,shadow)
+    # Capture leaf parts only; casing stays fixed and no backing blocks entry.
+    leaf_before = set(root.all_objects)
     facade_prism(name+' solid leaf',p,u2,
                  rectangle(-width/2+.035,width/2-.035,bottom+.012,top-.035),
                  .09,0,finish)
@@ -370,6 +385,9 @@ def pool_bath_door():
              q(x,1.0,sign*.105),.022,hardware,'Openings')
         beam(name+' lever handle',q(x,1.0,sign*.105),
              q(x-.10,1.0,sign*.105),.022,hardware,'Openings')
+    leaf_parts = {ob for ob in set(root.all_objects)-leaf_before
+                  if 'jamb trim' not in ob.name and 'header trim' not in ob.name}
+    swing_parts(leaf_parts, q(-width/2+.035,0,0), 95)
     facade_prism(name+' threshold',p,u2,
                  rectangle(-width/2,width/2,.01,bottom+.012),.30,0,coping)
 
@@ -623,7 +641,9 @@ def front_gate():
                 ('left leaf',-half_gate+gap,-gap),
                 ('right leaf',gap,half_gate-gap),
                 ('right side',half_gate+.035,half_span)]
+    open_leaf_parts = set()
     for label,a,b in sections:
+        section_before = set(root.all_objects)
         for x in (a,b):
             bar(label+' stile',x,bottom,x,top(x),.035)
         bar(label+' bottom rail',a,bottom,b,bottom,.035)
@@ -636,6 +656,8 @@ def front_gate():
             z = top(x)+.065
             bar(label+' upright',x,bottom,x,z,.018)
             finial(x,z)
+        if label == 'left leaf':
+            open_leaf_parts.update(set(root.all_objects)-section_before)
 
     # Slender hinge posts, caps, and visible hinge collars.
     for x in (-half_gate-.018,half_gate+.018):
@@ -650,6 +672,7 @@ def front_gate():
     # Mirrored C-scroll flourishes near the meeting stiles. Each belongs
     # to its own leaf; nothing bridges the opening except the latch.
     for side in (-1,1):
+        ornament_before = set(root.all_objects)
         for zc,flip in [(.72,1),(1.02,-1)]:
             points = []
             for i in range(65):
@@ -663,7 +686,12 @@ def front_gate():
         rod('scroll stem',[(side*(.10+.06*math.sin(math.pi*i/40)),
                             .27+.89*i/40) for i in range(41)],.009,-.035)
         rod('handle',[(side*.065,.83),(side*.065,.98)],.014,-.07)
-    box('Entry gate latch',q(0,.92,-.045),(.12,.05,.035),paint,'Trim')
+        if side < 0:
+            open_leaf_parts.update(set(root.all_objects)-ornament_before)
+    # Latch travels with the opening leaf; posts and infill remain stationary.
+    latch = box('Entry gate latch',q(0,.92,-.045),(.12,.05,.035),paint,'Trim')
+    open_leaf_parts.add(latch)
+    swing_parts(open_leaf_parts, q(-half_gate+gap,0), 95)
 
 
 front_gate()
