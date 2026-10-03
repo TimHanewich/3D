@@ -1451,6 +1451,107 @@ def build_interior():
         unit('fridge bridge',(589,712),52*SCALE,'north',
              depth=.34,low=2.16,high=2.40)
 
+        # Photo-reference desk and pantry on the KITCHEN (west) face of
+        # the living divider. Facing east, photo-right is increasing plan Y.
+        # The existing passage ends at y=626; keep all joinery beyond it.
+        # Dimensions are photo estimates; the divider and island stay put.
+        def desk_and_pantry():
+            back = living_divider_x-thick/(2*SCALE)
+            front = back-.48/SCALE
+            left,right = 630,693
+            desk_top = fz+.76
+            desk_width = (right-left)*SCALE
+            origin = (front,(left+right)/2)
+            soft(block('built-in desk dark desktop',
+                       (front-1,left,back,right),desk_top-.035,
+                       desk_top,granite))
+            block('desk rear modesty panel',(back-1,left,back,right),
+                  fz+.10,desk_top-.035)
+            # Left-hand drawer pedestal; right-hand side stays open for knees.
+            pedestal_end = left+.43/SCALE
+            unit('desk drawer pedestal',(front,(left+pedestal_end)/2),
+                 .43,'west',depth=.46,high=desk_top-.04,drawers=True)
+            block('desk right support',(front,right-1.2,back,right),
+                  fz,desk_top-.035)
+            # Beadboard detail on the exposed end, as in the reference.
+            for i in range(1,10):
+                x = front+(back-front)*i/10
+                block('desk end beadboard groove',
+                      (x-.07,left-.08,x+.07,left),
+                      fz+.12,desk_top-.065,inset)
+            block('desk pedestal end plinth',
+                  (front,left-.5,back,pedestal_end),fz,fz+.075)
+            door('desk pencil drawer',(front,(pedestal_end+right)/2),
+                 0,(right-pedestal_end)*SCALE-.025,
+                 desk_top-.13,desk_top-.045,'west',True)
+
+            # Shallow display cabinet with two framed lights and real shelves.
+            upper_front = back-.30/SCALE
+            upper_origin = (upper_front,(left+right)/2)
+            low,high = 1.43,2.39
+            block('desk upper cabinet back',(back-1,left,back,right),low,high)
+            for y in (left,right-1):
+                block('desk upper cabinet side',
+                      (upper_front,y,back,y+1),low,high)
+            for z in (low,1.75,2.07,high-.025):
+                block('desk display shelf',
+                      (upper_front+.5,left+1,back-1,right-1),z,z+.025)
+            for index in range(2):
+                w = desk_width/2-.008
+                u = (index-.5)*desk_width/2
+                for side in (-1,1):
+                    panel('desk display door stile',upper_origin,
+                          u+side*(w/2-.023),-.023,(low+high)/2,
+                          .046,.035,high-low,'west')
+                for z in (low+.023,high-.023):
+                    panel('desk display door rail',upper_origin,
+                          u,-.023,z,w-.09,.035,.046,'west')
+                if MAKE_GLAZING:
+                    panel('desk display glass',upper_origin,
+                          u,-.02,(low+high)/2,w-.092,.008,
+                          high-low-.092,'west',shower_glass)
+                handle_u = u+(.20 if index == 0 else -.20)
+                panel('desk display knob',upper_origin,handle_u,-.055,
+                      low+.11,.025,.028,.025,'west',hardware)
+            block('desk upper crown',(upper_front-1,left-.5,back,right+.5),
+                  high,high+.055)
+            block('desk soffit',(upper_front-2,left,back,right),
+                  high+.055,2.67,paint)
+
+            # A genuine shallow reach-in pantry, not a solid tall cabinet.
+            # Its existing divider forms the back; new returns form the sides.
+            p0,p1 = 697,738
+            side_px = .06/SCALE
+            top = fz+INTERIOR_DOOR_HEIGHT
+            for a,b in ((p0,p0+side_px),(p1-side_px,p1)):
+                block('pantry side return',(front,a,back,b),
+                      fz,WALL_HEIGHT,paint,'Interior walls')
+            block('pantry front header',(front,p0,front+side_px,p1),
+                  top,WALL_HEIGHT,paint,'Interior walls')
+            jambs = (p0+side_px,p1-side_px)
+            for y in jambs:
+                beam('Kitchen pantry jamb',pt((front,y),fz),
+                     pt((front,y),top),.045,white,'Interior doors',.065)
+            beam('Kitchen pantry head casing',pt((front,jambs[0]),top),
+                 pt((front,jambs[1]),top),.055,white,'Interior doors')
+            for z in (.35,.70,1.05,1.40,1.75,2.05):
+                block('pantry shelf',(front+4,jambs[0],back-1,jambs[1]),
+                      fz+z,fz+z+.025)
+            # Respect the existing doorless-interior setting. Enabling leaves
+            # adds a paneled pantry door; otherwise its shelves remain visible.
+            if MAKE_INTERIOR_DOOR_LEAVES:
+                door('pantry paneled door',(front,(p0+p1)/2),0,
+                     (jambs[1]-jambs[0])*SCALE-.025,
+                     fz+.015,top-.015,'west')
+            assert left > 626 and right < p0 < p1 < 740
+            assert front > 617  # No overlap with the refrigerator surround.
+            root['kitchen_desk_pantry_reference'] = (
+                'User photo: cream desk, dark top, display upper, pantry '
+                'at photo right; kitchen side of living divider; estimated'
+            )
+
+        desk_and_pantry()
+
         # Capture the island assembly so every component moves together.
         island_before = set(root.all_objects)
         # Two-level sink bar, with seating toward the living-room divider.
