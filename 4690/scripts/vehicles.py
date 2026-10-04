@@ -1,4 +1,4 @@
-"""4690 garage boat -- photo-inspired white/navy bowrider on a trailer.
+"""4690 garage vehicles -- white/navy bowrider and F-150-style pickup.
 Run AFTER house.py in Blender's Text Editor. No external assets required.
 Only the V4690 collection is replaced. House, presentation and files untouched.
 Meters; house.py's traced-plan transform is reproduced without importing it.
@@ -23,6 +23,11 @@ FLOOR_Z = .053              # Top of house.py's garage wood planks.
 BIMINI_RAISED = False       # Folded for storage; True displays photo-style top.
 MAKE_TRAILER = True
 MAKE_GLASS = True
+MAKE_TRUCK = True
+TRUCK_PARK_PLAN = (354, 1155)  # Single garage door centerline.
+TRUCK_HEADING_DEGREES = -90.0  # Front +Y becomes east +X: driven in forward.
+TRUCK_SCALE = 1.0             # Independent of the reduced boat/trailer.
+TRUCK_PAINT = (.92, .92, .90)  # White paint; approximate F-150 styling.
 # Approximate hull: 6.40 m long, 2.50 m beam; trailer extends beyond bow.
 # Changing parking/heading does not automatically fit or resize the boat.
 
@@ -521,11 +526,289 @@ def build_vehicles():
         print('V4690 overall dimensions: %.2f x %.2f x %.2f m' %
               (xmax-xmin,ymax-ymin,zmax-zmin))
         print('V4690 conservative garage envelope:', 'PASS' if fits else 'CHECK PLACEMENT')
-    root['reference'] = 'User boat photographs; dimensions and trailer estimated'
+    # -------------------------- F-150-style pickup --------------------------
+    # Generic four-door short-bed interpretation, not a year/trim-exact model.
+    # Approximate model dimensions: 5.6 m bumper-to-bumper, 2.0 m body width.
+    # Own placement parent: changing the truck never moves/scales the boat.
+    if MAKE_TRUCK:
+        boat_anchor = anchor
+        anchor = bpy.data.objects.new(PREFIX+'_F150 placement',None)
+        root.objects.link(anchor)
+        anchor.empty_display_type = 'PLAIN_AXES'
+        anchor.empty_display_size = .45
+        anchor.location = ((TRUCK_PARK_PLAN[0]-710)*SCALE,
+                           (1080-TRUCK_PARK_PLAN[1])*SCALE,FLOOR_Z)
+        anchor.rotation_euler.z = math.radians(TRUCK_HEADING_DEGREES)
+        if TRUCK_SCALE <= 0:
+            raise ValueError('TRUCK_SCALE must be positive')
+        anchor.scale = (TRUCK_SCALE,)*3
+        for label in ('Truck body','Truck glass','Truck trim','Truck wheels','Truck interior'):
+            col = bpy.data.collections.new(PREFIX+'_'+label)
+            root.children.link(col)
+            groups[label] = col
+        paint = material('F150 metallic paint',TRUCK_PAINT,.27,.48)
+        tint = material('F150 smoked glazing',(.025,.055,.071),.13,.25)
+        liner = material('F150 bed liner',(.035,.039,.043),.91)
+        seatmat = material('F150 charcoal seats',(.065,.070,.075),.85)
+        lamp = material('F150 headlamp lenses',(.80,.88,.91),.20,.25)
+        amber = material('F150 amber markers',(.84,.26,.012),.30)
+        blue = material('F150 blue oval',(.008,.035,.16),.23)
+        def tb(name,center,size,mat=paint,group='Truck body',bevel=.025):
+            return box('F150 '+name,center,size,mat,group,bevel)
+        def tt(name,points,radius,mat=chrome,closed=False):
+            return tube('F150 '+name,points,radius,mat,'Truck trim',closed)
+        def tm(name,verts,faces,mat=paint,group='Truck body',smooth=False):
+            return mesh('F150 '+name,verts,faces,mat,group,smooth)
+        def label(text,position,size,front=True,mat=chrome):
+            data = bpy.data.curves.new(PREFIX+'_F150 '+text,'FONT')
+            data.body = text
+            data.align_x = 'CENTER'
+            data.align_y = 'CENTER'
+            data.size = size
+            data.extrude = .0008
+            data.materials.append(mat)
+            ob = link(bpy.data.objects.new(PREFIX+'_F150 '+text,data),'Truck trim')
+            ob.location = position
+            ob.rotation_euler = (math.pi/2,0,math.pi if front else 0)
+            return ob
+
+        # Chassis stays between the wheels; real arch openings in both sides.
+        tb('chassis',(0,0,.45),(1.50,5.25,.16),rubber,bevel=.04)
+        tb('cabin floor',(0,.28,.65),(1.84,2.02,.13),rubber)
+        axle_ys = (-1.68,1.68)
+        body_ys = [-2.65+5.30*i/212 for i in range(213)]
+        def arch_bottom(y):
+            z = .56
+            for axle_y in axle_ys:
+                d = abs(y-axle_y)
+                if d < .48:
+                    z = max(z,.40+math.sqrt(.48**2-d*d))
+            return z
+        for side in (-1,1):
+            verts,faces = [],[]
+            for y in body_ys:
+                z = arch_bottom(y)
+                verts.extend([(side*.93,y,z),(side*1.00,y,z),
+                              (side*1.00,y,1.22),(side*.93,y,1.22)])
+            for i in range(len(body_ys)-1):
+                for j in range(4):
+                    a,b = i*4+j,i*4+(j+1)%4
+                    faces.append((a,b,b+4,a+4))
+            faces += [(3,2,1,0),tuple(range((len(body_ys)-1)*4,len(body_ys)*4))]
+            body = tm('sculpted side with wheel openings',verts,faces)
+            bevel = body.modifiers.new('Soft body panel edges','BEVEL')
+            bevel.width = .009
+            bevel.segments = 2
+            # Fender lips trace the open arches, not black disks over solid paint.
+            for axle_y in axle_ys:
+                tt('wheel arch flare',[(side*1.012,axle_y+.48*math.cos(math.pi*i/48),
+                                       .40+.48*math.sin(math.pi*i/48))
+                                      for i in range(49)],.025,paint)
+            tb('running board',(side*1.035,.26,.43),(.22,2.10,.065),rubber,'Truck trim')
+            tt('running board outer edge',[(side*1.13,-.78,.44),(side*1.13,1.26,.44)],.017)
+            # Door outlines and handles: rear door + front door on each side.
+            for a,b in ((-.64,.20),(.23,1.30)):
+                tt('door shut line',[(side*1.004,a,1.20),(side*1.004,a,.61),
+                                     (side*1.004,b,.61),(side*1.004,b,1.20)],.0035,rubber)
+                tb('door handle',(side*1.021,a+.16,1.105),(.035,.17,.032),chrome,'Truck trim',.012)
+            tt('body shoulder crease',[(side*1.005,-2.58,1.12),
+                                       (side*1.005,2.54,1.12)],.004,paint)
+            # Mirror envelope is intentionally narrow enough for the 2.4 m door.
+            tt('mirror arm',[(side*.98,1.02,1.30),(side*1.12,1.01,1.40)],.025,rubber)
+            tb('mirror housing',(side*1.105,1.00,1.44),(.15,.25,.17),rubber,'Truck trim',.04)
+            tb('mirror reflective face',(side*1.105,.867,1.44),(.125,.012,.13),chrome,'Truck trim',.015)
+
+        # Hood and its raised central stamping, with an upright truck nose.
+        tb('hood',(0,1.97,1.235),(1.95,1.36,.12),paint,bevel=.055)
+        tb('hood central pressing',(0,1.91,1.295),(1.28,1.20,.025),paint,bevel=.012)
+        for x in (-.63,.63):
+            tt('hood crease',[(x,1.40,1.304),(x,2.48,1.304)],.005,paint)
+        tb('front fascia',(0,2.63,.99),(1.96,.12,.47),paint,bevel=.04)
+        tb('front bumper',(0,2.70,.63),(2.01,.19,.19),chrome,'Truck trim',.045)
+        tb('lower air intake',(0,2.803,.63),(1.05,.014,.10),rubber,'Truck trim',.025)
+        tb('grille surround',(0,2.703,1.04),(1.27,.055,.38),chrome,'Truck trim',.035)
+        tb('black grille',(0,2.735,1.04),(1.15,.02,.29),rubber,'Truck trim',.02)
+        for z in (.945,1.04,1.135):
+            tb('grille horizontal bar',(0,2.753,z),(1.13,.025,.028),alloy,'Truck trim',.006)
+        for x in (-.45,-.30,-.15,0,.15,.30,.45):
+            tb('grille vertical mesh',(x,2.75,1.04),(.012,.014,.26),alloy,'Truck trim',.003)
+        ellipsoid('F150 front oval surround',(0,2.777,1.05),(.14,.018,.059),chrome,'Truck trim')
+        ellipsoid('F150 front blue oval',(0,2.794,1.05),(.123,.009,.046),blue,'Truck trim')
+        label('Ford',(0,2.805,1.05),.061,True,white)
+        for side in (-1,1):
+            x = side*.79
+            tb('headlamp black surround',(x,2.715,1.065),(.31,.045,.33),rubber,'Truck trim',.025)
+            tb('headlamp upper lens',(x,2.743,1.13),(.245,.02,.10),lamp,'Truck trim',.015)
+            tb('headlamp lower lens',(x,2.743,.99),(.245,.02,.09),lamp,'Truck trim',.015)
+            tt('C shaped headlamp border',[(side*.69,2.765,1.205),(side*.93,2.765,1.205),
+                                           (side*.93,2.765,.915),(side*.69,2.765,.915)],.012,lamp)
+            tb('amber side marker',(side*.954,2.60,1.10),(.018,.13,.075),amber,'Truck trim',.009)
+            tb('front fog lamp',(side*.78,2.80,.65),(.16,.015,.07),lamp,'Truck trim',.015)
+        tb('front license plate',(0,2.819,.63),(.30,.012,.115),rubber,'Truck trim',.008)
+
+        # Four-door cabin shell built around the glass, not an opaque solid cab.
+        # Beltline is wider than roof; windshield and rear window rake inward.
+        roof = [(-.84,-.52,1.96),(.84,-.52,1.96),(.84,.88,1.96),(-.84,.88,1.96)]
+        cabroof = tm('cab roof',roof,[(0,1,2,3)])
+        mod = cabroof.modifiers.new('Roof thickness','SOLIDIFY')
+        mod.thickness = .045
+        mod = cabroof.modifiers.new('Roof edge radius','BEVEL')
+        mod.width = .025
+        mod.segments = 3
+        for side in (-1,1):
+            belt_rear = (side*.99,-.70,1.22)
+            roof_rear = (side*.84,-.52,1.94)
+            roof_front = (side*.84,.88,1.94)
+            belt_front = (side*.99,1.37,1.27)
+            tm('rear cab pillar',[(side*.99,-.70,1.22),(side*.99,-.54,1.22),
+                                  (side*.84,-.38,1.94),(side*.84,-.52,1.94)],[(0,1,2,3)])
+            tt('A pillar',[belt_front,roof_front],.041,paint)
+            tt('roof side rail',[roof_rear,roof_front],.037,paint)
+            tt('rear pillar',[belt_rear,roof_rear],.035,paint)
+            tt('B pillar',[(side*.985,.21,1.24),(side*.846,.21,1.92)],.032,rubber)
+            def side_point(y,z):
+                return (side*(.99-.15*(z-1.22)/.72),y,z)
+            rear_window = [side_point(-.49,1.28),side_point(.15,1.28),
+                           side_point(.15,1.88),side_point(-.36,1.88)]
+            front_window = [side_point(.28,1.28),side_point(1.27,1.30),
+                            side_point(.85,1.88),side_point(.28,1.88)]
+            for name,poly in (('rear side window',rear_window),('front side window',front_window)):
+                tm(name,poly,[(0,1,2,3)],tint,'Truck glass')
+                tt(name+' gasket',poly,.012,rubber,True)
+            # Painted strip below window edges and above door handles.
+            tt('window sill',[(side*.99,-.60,1.245),(side*.99,1.30,1.245)],.023,paint)
+        windshield = [(-.94,1.37,1.29),(.94,1.37,1.29),
+                      (.81,.90,1.92),(-.81,.90,1.92)]
+        tm('raked windshield',windshield,[(0,1,2,3)],tint,'Truck glass')
+        tt('windshield gasket',windshield,.014,rubber,True)
+        rear_glass = [(-.87,-.707,1.29),(.87,-.707,1.29),
+                      (.79,-.55,1.87),(-.79,-.55,1.87)]
+        tm('rear cab window',rear_glass,[(0,1,2,3)],tint,'Truck glass')
+        tt('rear window gasket',rear_glass,.016,rubber,True)
+        tb('rear cab lower panel',(0,-.69,.96),(1.85,.065,.54),paint)
+        for x in (-.27,.27):
+            tt('rear sliding glass divider',[(x,-.707,1.29),(x,-.55,1.87)],.010,rubber)
+        for x in (-.48,.33):
+            tt('windshield wiper',[(x-.25,1.392,1.31),(x+.22,1.34,1.39)],.009,rubber)
+        tb('high brake light',(0,-.57,1.94),(.29,.035,.045),red,'Truck trim',.01)
+        tb('roof antenna',(0,-.37,2.005),(.065,.14,.045),rubber,'Truck trim',.025)
+
+        # Open cargo box, with bed floor, corrugations and wheel-house humps.
+        tb('bed floor',(0,-1.70,.87),(1.85,1.83,.10),liner)
+        tb('bed front bulkhead',(0,-.78,1.06),(1.84,.07,.35),paint)
+        for side in (-1,1):
+            tb('bed inner side',(side*.90,-1.72,1.07),(.055,1.80,.34),liner)
+            tb('bed rail cap',(side*.965,-1.72,1.25),(.13,1.86,.035),rubber,'Truck trim',.012)
+            tb('bed wheel housing',(side*.75,-1.68,.97),(.36,.87,.27),liner,bevel=.10)
+            for y in (-2.40,-.95):
+                tt('bed tie down',[(side*.85,y,.98),(side*.82,y,1.04),
+                                    (side*.85,y,1.08)],.009,chrome)
+        for i in range(13):
+            tb('bed floor corrugation',(-.78+i*.13,-1.70,.928),(.025,1.69,.018),liner,bevel=.006)
+        tb('tailgate',(0,-2.64,.99),(1.87,.10,.49),paint,bevel=.035)
+        tb('tailgate top cap',(0,-2.65,1.25),(1.89,.12,.035),rubber,'Truck trim',.012)
+        tb('tailgate handle',(0,-2.700,1.16),(.24,.025,.075),rubber,'Truck trim',.015)
+        ellipsoid('F150 rear oval surround',(0,-2.701,1.01),(.115,.018,.049),chrome,'Truck trim')
+        ellipsoid('F150 rear blue oval',(0,-2.718,1.01),(.101,.008,.038),blue,'Truck trim')
+        label('Ford',(0,-2.729,1.01),.052,False,white)
+        label('F-150',(-.60,-2.703,.83),.092,False)
+        label('4x4',(.65,-2.703,.83),.073,False)
+        tb('rear bumper',(0,-2.72,.59),(2.01,.19,.17),chrome,'Truck trim',.045)
+        tb('rear step pad',(0,-2.73,.684),(1.81,.17,.025),rubber,'Truck trim',.012)
+        tb('rear license plate',(0,-2.823,.59),(.31,.012,.12),rubber,'Truck trim',.008)
+        tb('tow receiver',(0,-2.74,.40),(.10,.20,.10),rubber,'Truck trim',.012)
+        for side in (-1,1):
+            tb('tail lamp',(side*.951,-2.69,1.02),(.095,.055,.34),red,'Truck trim',.022)
+            tb('reverse lamp',(side*.953,-2.724,1.00),(.077,.014,.075),lamp,'Truck trim',.008)
+
+        # Four tires with actual hollow centers, inset alloys, spokes and lugs.
+        for y in axle_ys:
+            tt('axle',[(-1.01,y,.40),(1.01,y,.40)],.045,rubber)
+            for side in (-1,1):
+                cx = side*.98
+                profile = [(-.13,.235),(-.14,.32),(-.10,.39),(-.065,.40),
+                           (.065,.40),(.10,.39),(.14,.32),(.13,.235)]
+                verts,faces = [],[]
+                segments = 64
+                for dx,r in profile:
+                    for j in range(segments):
+                        t = math.tau*j/segments
+                        verts.append((cx+dx,y+r*math.sin(t),.40+r*math.cos(t)))
+                for row in range(len(profile)):
+                    nxt = (row+1)%len(profile)
+                    for j in range(segments):
+                        faces.append((row*segments+j,row*segments+(j+1)%segments,
+                                      nxt*segments+(j+1)%segments,nxt*segments+j))
+                tm('all terrain tire',verts,faces,rubber,'Truck wheels',True)
+                # Fine grooves sit on the tread without increasing tire radius.
+                for dx in (-.045,.045):
+                    tube('F150 tread groove',[(cx+dx,y+.4005*math.sin(math.tau*j/64),
+                                              .40+.4005*math.cos(math.tau*j/64))
+                                             for j in range(64)],.003,liner,'Truck wheels',True)
+                face_x = cx+side*.141
+                ellipsoid('F150 brake rotor',(face_x-side*.025,y,.40),(.014,.21,.21),alloy,'Truck wheels')
+                tube('F150 alloy rim lip',[(face_x,y+.237*math.sin(math.tau*j/64),
+                                           .40+.237*math.cos(math.tau*j/64)) for j in range(64)],
+                     .018,chrome,'Truck wheels',True)
+                ellipsoid('F150 center cap',(face_x+side*.022,y,.40),(.027,.074,.074),chrome,'Truck wheels')
+                for j in range(6):
+                    t = math.tau*j/6
+                    a = (face_x,y+.066*math.sin(t),.40+.066*math.cos(t))
+                    b = (face_x,y+.217*math.sin(t+.08),.40+.217*math.cos(t+.08))
+                    beam('F150 alloy spoke',a,b,.04,chrome,'Truck wheels',.055)
+                    ellipsoid('F150 wheel lug',(face_x+side*.035,y+.048*math.sin(t),
+                                               .40+.048*math.cos(t)),(.012,.011,.011),alloy,'Truck wheels')
+
+        # Simple interior remains independently editable behind smoked windows.
+        tb('dashboard',(0,1.05,1.20),(1.73,.36,.20),seatmat,'Truck interior',.06)
+        for x in (-.48,.48):
+            tb('front seat cushion',(x,.51,.91),(.62,.62,.16),seatmat,'Truck interior',.07)
+            back = tb('front seat back',(x,.20,1.19),(.63,.17,.64),seatmat,'Truck interior',.065)
+            back.rotation_euler.x = -.10
+            tb('front headrest',(x,.15,1.57),(.32,.14,.20),seatmat,'Truck interior',.055)
+        tb('rear bench',(0,-.35,.92),(1.62,.42,.15),seatmat,'Truck interior',.06)
+        tb('rear bench back',(0,-.54,1.18),(1.62,.14,.55),seatmat,'Truck interior',.06)
+        tb('center console',(0,.40,.91),(.27,.72,.32),seatmat,'Truck interior',.045)
+        tube('F150 steering wheel',[(-.48+.18*math.cos(math.tau*i/48),.86,
+                                    1.27+.18*math.sin(math.tau*i/48)) for i in range(48)],
+             .018,rubber,'Truck interior',True)
+
+        # Static bay check, including mirrors. Does not simulate door operation.
+        bpy.context.view_layer.update()
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        truck_corners = []
+        for ob in anchor.children:
+            if ob.type in {'MESH','CURVE','FONT'}:
+                evaluated = ob.evaluated_get(depsgraph)
+                truck_corners.extend(evaluated.matrix_world @ Vector(v) for v in evaluated.bound_box)
+        if truck_corners:
+            tx0,tx1 = min(v.x for v in truck_corners),max(v.x for v in truck_corners)
+            ty0,ty1 = min(v.y for v in truck_corners),max(v.y for v in truck_corners)
+            tz0,tz1 = min(v.z for v in truck_corners),max(v.z for v in truck_corners)
+            bay_y = (1080-1155)*SCALE
+            fits = (tx0 >= (186-710)*SCALE+.11 and tx1 <= (524-710)*SCALE-.11
+                    and ty0 >= (1080-1240)*SCALE+.11
+                    and ty1 <= (1080-1067)*SCALE-.11
+                    and tz0 >= FLOOR_Z-.01 and tz1 < 3.18)
+            door_envelope = (ty0 >= bay_y-1.20 and ty1 <= bay_y+1.20 and tz1 < 2.45)
+            anchor['static_single_bay_fit'] = fits
+            anchor['straight_door_envelope_fit'] = door_envelope
+            anchor['dimensions_world_m'] = [tx1-tx0,ty1-ty0,tz1-tz0]
+            anchor['reference'] = 'Generic Ford F-150-style crew cab; dimensions and trim illustrative'
+            anchor['parking'] = 'Front east toward interior wall; rear west toward single garage door'
+            if corners:
+                separated = (tx1 < xmin or tx0 > xmax or ty1 < ymin or ty0 > ymax)
+                root['boat_truck_bounds_separate'] = separated
+                print('Boat/truck static separation:', 'PASS' if separated else 'CHECK PLACEMENT')
+            print('F150 single garage bay:', 'PASS' if fits else 'CHECK PLACEMENT')
+            print('F150 straight door envelope:', 'PASS' if door_envelope else 'CHECK MIRRORS/HEIGHT')
+        anchor = boat_anchor
+
+    root['reference'] = 'User boat photographs; estimated trailer; generic F-150-style pickup'
     root['canopy'] = 'Raised' if BIMINI_RAISED else 'Folded for storage'
     root['parking_note'] = 'Bow toward west double door; stern toward east wall; no swept-path validation'
     root['vehicle_scale'] = VEHICLE_SCALE
-    print('V4690 boat created; house, cameras, lighting and render settings unchanged.')
+    print('V4690 vehicles created; house, cameras, lighting and render settings unchanged.')
     return root
 
 
