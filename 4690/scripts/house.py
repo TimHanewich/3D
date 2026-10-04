@@ -1766,6 +1766,126 @@ def build_interior():
 
     photo_kitchen()
 
+    def living_media_builtin():
+        # Photo-estimated joinery on the EAST/living face of the divider.
+        # Local u points north (right when facing the cabinet), d east.
+        # Keep the existing y=578..626 passage and kitchen-side desk intact.
+        group = 'Interior cabinetry'
+        white = material('Living built-in ivory enamel',(.87,.85,.77),.40)
+        inset = material('Living built-in inset panels',(.78,.76,.68),.48)
+        backing = material('Living bookcase recessed backing',(.65,.63,.55),.75)
+        brass = material('Living cabinet antique knobs',(.26,.21,.12),.28)
+        screen = material('Living TV dark screen',(.012,.020,.023),.16)
+        pages = material('Living book cream pages',(.76,.71,.58),.90)
+        covers = [material('Living book cover %02d' % i,c,.75) for i,c in enumerate([
+            (.12,.23,.32),(.38,.08,.06),(.13,.26,.17),(.66,.48,.16),
+            (.55,.49,.35),(.09,.12,.17),(.35,.21,.15),(.28,.39,.43)])]
+        base = Vector(pt((living_divider_x+thick/(2*SCALE),684),fz))
+        def q(u,d,z):
+            return base+Vector((d,u,z))
+        def part(label,u0,u1,d0,d1,z0,z1,mat=white):
+            return box('Living built-in '+label,
+                       q((u0+u1)/2,(d0+d1)/2,(z0+z1)/2),
+                       (d1-d0,u1-u0,z1-z0),mat,group)
+
+        # Deeper four-door base, shallow open shelving above.
+        part('recessed toe kick',-1.02,1.02,.025,.39,0,.09)
+        part('base bottom',-1.02,1.02,.025,.44,.09,.12)
+        part('base back',-1.02,1.02,.020,.045,.12,.85)
+        for u in (-1.02,0,.995):
+            part('base carcass side',u,u+.025,.025,.44,.12,.85)
+        part('counter lower molding',-1.035,1.035,.015,.465,.83,.86)
+        part('continuous counter',-1.04,1.04,.015,.48,.86,.90)
+        part('front plinth',-1.02,1.02,.40,.455,.045,.115)
+        for index in range(4):
+            a = -1.00+index*.50+.008
+            b = -1.00+(index+1)*.50-.008
+            part('door recessed panel',a,b,.424,.443,.135,.825,inset)
+            for lo,hi in ((a,a+.047),(b-.047,b)):
+                part('door stile',lo,hi,.438,.463,.135,.825)
+            for z in (.135,.778):
+                part('door rail',a+.047,b-.047,.438,.463,z,z+.047)
+            # Paired knobs close to each pair's meeting stiles.
+            u = b-.065 if index%2 == 0 else a+.065
+            part('door knob stem',u-.009,u+.009,.463,.481,.708,.726,brass)
+            part('door knob',u-.014,u+.014,.479,.497,.703,.731,brass)
+
+        part('upper back',-1.02,1.02,.005,.027,.90,2.50,backing)
+        for u in (-1.02,-.49,.455,.985):
+            part('bookcase upright',u,u+.035,.025,.34,.90,2.50)
+            part('bookcase face stile',u-.008,u+.043,.333,.36,.90,2.50)
+        # Four stacked book compartments in both side towers.
+        bays = [(-.977,-.498),(.498,.977)]
+        for a,b in bays:
+            for z in (1.29,1.69,2.09):
+                part('side adjustable shelf',a,b,.027,.34,z,z+.025)
+        for z in (1.69,2.09):
+            part('center display shelf',-.447,.447,.027,.34,z,z+.025)
+        part('upper top',-1.02,1.02,.025,.35,2.475,2.50)
+        # Wide paneled frieze with stepped crown and end returns.
+        part('frieze',-1.025,1.025,.025,.365,2.50,2.68)
+        for a,b in [(-.975,-.51),(-.435,.435),(.51,.975)]:
+            part('frieze inset',a,b,.365,.372,2.535,2.645,inset)
+            for z in (2.525,2.645):
+                part('frieze panel molding',a-.01,b+.01,.371,.383,z,z+.012)
+            for u in (a-.01,b):
+                part('frieze panel molding',u,u+.01,.371,.383,2.537,2.645)
+        for z0,z1,half,depth in [(2.68,2.705,1.035,.385),
+                               (2.705,2.735,1.045,.405),
+                               (2.735,2.755,1.055,.425)]:
+            part('stepped crown',-half,half,.005,depth,z0,z1)
+
+        # TV is an opaque appliance, retained in frame-only glazing mode.
+        part('TV pedestal foot',-.24,.24,.12,.32,.902,.925,dark)
+        part('TV pedestal neck',-.035,.035,.17,.23,.925,.98,dark)
+        part('TV black housing',-.418,.418,.145,.225,.965,1.565,dark)
+        part('TV screen',-.392,.392,.225,.229,.995,1.535,screen)
+        part('media receiver',-.14,.14,.345,.435,.902,.948,metal)
+        part('receiver display',-.105,.065,.435,.438,.912,.938,dark)
+
+        # Varied individual books, with visible spines and page blocks.
+        # Use a private RNG so the existing roof/floor variation is unchanged.
+        rng = random.Random(4690684)
+        def books(a,b,z):
+            u = a+.014
+            while u < b-.035:
+                width = min(rng.uniform(.022,.045),b-u-.008)
+                if width < .016:
+                    break
+                height = rng.uniform(.23,.335)
+                depth = rng.uniform(.17,.235)
+                cover = rng.choice(covers)
+                part('book pages',u+.003,u+width-.003,.085,.085+depth,
+                     z+.004,z+height-.004,pages)
+                for edge in (u,u+width-.003):
+                    part('book cover',edge,edge+.003,.080,.092+depth,
+                         z,z+height,cover)
+                part('book spine',u,u+width,.085+depth,.093+depth,
+                     z,z+height,cover)
+                for zz in (z+.045,z+height-.035):
+                    part('book spine band',u+.003,u+width-.003,
+                         .093+depth,.094+depth,zz,zz+.004,pages)
+                u += width+rng.uniform(.002,.006)
+        for a,b in bays:
+            for z in (.902,1.315,1.715,2.115):
+                books(a,b,z)
+        books(-.435,.435,2.115)
+        books(.20,.435,1.715)
+        # Small framed display in the middle shelf, as in the reference.
+        part('display frame',-.13,.10,.21,.24,1.715,1.94,brass)
+        part('display print',-.11,.08,.24,.243,1.735,1.92,pages)
+        part('display print inset',-.08,.05,.243,.244,1.77,1.89,accent)
+        assert 684-1.055/SCALE > 626
+        assert 684+1.055/SCALE < 740
+        assert fz+2.755 < WALL_HEIGHT-.02
+        root['living_builtin_reference'] = (
+            'User living-room photo: ivory paneled base, side book towers, '
+            'central TV and display shelves, paneled crown; estimated sizes; '
+            'living face only, kitchen cabinetry and passage unchanged'
+        )
+
+    living_media_builtin()
+
     def family_fireplace():
         # Center across the family room, not the short pool-bath wall.
         # Keep the existing front-to-back position and connect the chase
