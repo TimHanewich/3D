@@ -165,6 +165,7 @@
       const down = new THREE.Vector3(0, -1, 0);
       const probe = new THREE.Vector3();
       const spawn = new THREE.Vector3();
+      let spawnRotation = null;
       const lookTarget = new THREE.Vector3();
       const eyeHeight = 1.7;
       const maxStepHeight = 0.24; // Honor risers are about 0.18 m; do not grab ceilings.
@@ -210,7 +211,8 @@
         flying = false;
         camera.position.copy(spawn);
         feetY = spawn.y - eyeHeight;
-        camera.lookAt(lookTarget);
+        if (spawnRotation) camera.quaternion.copy(spawnRotation);
+        else camera.lookAt(lookTarget);
         updateMode();
       }
       controls.addEventListener('lock', () => {
@@ -419,7 +421,22 @@
           groundBounds.set(object, new THREE.Box3().setFromObject(object));
         });
       }
-      spawn.y = surfaceAt(spawn.x, spawn.z) + eyeHeight;
+      // SPAWN is a camera-eye marker, including its exported world rotation.
+      // Read world transforms so parent transforms and glTF axis conversion
+      // are already accounted for. Never add eye height a second time.
+      const spawnMarker = model.getObjectByName('SPAWN');
+      spawnRotation = null;
+      if (spawnMarker) {
+        spawnMarker.getWorldPosition(spawn);
+        spawnRotation = spawnMarker.getWorldQuaternion(new THREE.Quaternion());
+        // Keep the marker's support level as the fallback when no named
+        // walking surface exists beneath this location.
+        groundLevel = spawn.y - eyeHeight;
+        console.info('Using SPAWN marker:', spawn.toArray());
+      } else {
+        spawn.y = surfaceAt(spawn.x, spawn.z) + eyeHeight;
+        console.info('No SPAWN marker found; using automatic scene start.');
+      }
       sun.target.position.copy(center);
       sun.position.copy(center).add(new THREE.Vector3(-30, 60, 35));
       scene.add(sun.target);
