@@ -1513,6 +1513,205 @@ def build_pool_patio_furniture(*, material, box, mesh, beam, pt, root,
     )
 
 
+def build_den_furniture(*, material, box, mesh, beam, pt, root,
+                       SCALE, fz, dark, ceramic):
+    """Study immediately right of entry; furnishings from the office photo."""
+    group = 'Interior furniture'
+    oak = material('Den pale oak',(.55,.38,.19),.46,.001)
+    ivory = material('Den cream console',(.84,.82,.71),.52)
+    leather = material('Den black chair leather',(.026,.031,.029),.48,.001)
+    steel = material('Den satin metal',(.36,.40,.40),.27)
+    steel.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
+    screen = material('Den dark monitor screen',(.009,.025,.030),.17)
+    rugmat = material('Den sand rug',(.52,.47,.34),.97,.001)
+    border = material('Den rug border',(.39,.35,.25),.97)
+    wicker = material('Den printer basket',(.35,.19,.08),.91,.001)
+    blue = material('Den chair blue cushion',(.22,.38,.40),.96)
+    shade = material('Den ivory lamp shade',(.96,.89,.71),.9)
+
+    def soft(label,p,size,mat=oak,angle=0,r=.008):
+        ob = box('Den photo '+label,p,size,mat,group,angle)
+        mod = ob.modifiers.new('Soft office furniture edges','BEVEL')
+        mod.width = r
+        mod.segments = 4
+        return ob
+
+    def round_part(label,p,rx,ry,h,mat,angle=0):
+        p = Vector(p)
+        n = 40
+        vs = [tuple(p+Vector((rx*math.cos(t)*math.cos(angle)-ry*math.sin(t)*math.sin(angle),
+                               rx*math.cos(t)*math.sin(angle)+ry*math.sin(t)*math.cos(angle),z)))
+              for z in (-h/2,h/2) for t in [i*2*math.pi/n for i in range(n)]]
+        fs = [tuple(reversed(range(n))),tuple(range(n,2*n))]
+        fs += [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+        ob = mesh('Den photo '+label,vs,fs,mat,group)
+        for face in ob.data.polygons:
+            if len(face.vertices) == 4:
+                face.use_smooth = True
+        return ob
+
+    # Main desk on east wall, north of the study/bath connecting doorway.
+    desk = Vector(pt((1006,896),fz))
+    angle = math.pi/2
+    def dq(u,v,z):
+        return desk+Vector((-v,u,z))
+    soft('oak main desktop',dq(0,0,.77),(1.40,.76,.065),oak,angle)
+    soft('main desk modesty panel',dq(0,.30,.40),(1.32,.035,.67),oak,angle)
+    for u in (-.49,.49):
+        soft('desk drawer pedestal',dq(u,0,.38),(.36,.66,.70),oak,angle)
+        for row in range(3):
+            z = .17+row*.21
+            soft('desk drawer face',dq(u,-.345,z),(.32,.03,.18),oak,angle)
+            beam('Den photo desk drawer pull',dq(u-.055,-.374,z),
+                 dq(u+.055,-.374,z),.014,steel,group)
+
+    # Black padded executive chair faces east toward the main desk.
+    chair = Vector(pt((960,896),fz))
+    ca = -math.pi/2
+    def cq(u,v,z):
+        return chair+Vector((v,-u,z))
+    soft('executive chair padded seat',cq(0,0,.49),(.54,.53,.12),leather,ca,r=.06)
+    soft('executive chair back shell',cq(0,.235,.83),(.54,.13,.69),leather,ca,r=.075)
+    for z,h in ((.71,.27),(.98,.25)):
+        soft('chair back padded section',cq(0,.158,z),(.45,.07,h),leather,ca,r=.045)
+    for u in (-.32,.32):
+        beam('Den photo chair arm support',cq(u,.15,.48),cq(u,.15,.69),.035,steel,group)
+        soft('chair black arm pad',cq(u,0,.71),(.08,.43,.065),leather,ca,r=.025)
+    beam('Den photo chair gas lift',cq(0,0,.12),cq(0,0,.43),.055,steel,group)
+    for i in range(5):
+        t = i*2*math.pi/5
+        end = cq(.33*math.cos(t),.33*math.sin(t),.09)
+        beam('Den photo rolling chair spoke',cq(0,0,.16),end,.035,steel,group)
+        round_part('chair caster',end-Vector((0,0,.045)),.04,.04,.06,dark)
+
+    # Cream bowed computer console along the west wall, south of entry.
+    console = Vector(pt((853,946),fz))
+    a = math.pi/2
+    def wq(u,v,z):
+        return console+Vector((-v,u,z))
+    round_part('bowed cream console top',wq(0,0,.76),.80,.28,.045,ivory,a)
+    for u in (-.69,.69):
+        for v in (-.17,.17):
+            beam('Den photo cream console tapered leg',wq(u,v,0),wq(u,v,.72),.035,ivory,group)
+    soft('cream console apron',wq(0,-.18,.65),(1.45,.035,.16),ivory,a)
+
+    def monitor(label,p,angle,width=.55):
+        p = Vector(p)
+        def mq(u,v,z):
+            return p+Vector((u*math.cos(angle)-v*math.sin(angle),
+                              u*math.sin(angle)+v*math.cos(angle),z))
+        soft(label+' foot',mq(0,0,.015),(.25,.19,.03),dark,angle)
+        soft(label+' stem',mq(0,.025,.12),(.055,.05,.20),dark,angle)
+        soft(label+' housing',mq(0,.025,.31),(width,.065,.35),dark,angle,r=.012)
+        soft(label+' screen',mq(0,-.011,.31),(width-.035,.006,.31),screen,angle,r=.003)
+    monitor('main console monitor',wq(.14,0,.79),a)
+    soft('console keyboard',wq(.14,-.14,.805),(.49,.15,.025),dark,a)
+    for i in range(12):
+        soft('keyboard key strip',wq(-.08+i*.038,-.14,.822),(.025,.12,.006),steel,a,r=.001)
+    for u in (-.22,.49):
+        soft('computer speaker',wq(u,.025,.90),(.065,.075,.22),dark,a)
+    soft('desktop tower',wq(.52,0,.23),(.19,.37,.46),dark,a)
+    soft('tower front inset',wq(.52,-.19,.25),(.15,.008,.38),leather,a)
+
+    def printer(label,p,angle):
+        p = Vector(p)
+        def pq(u,v,z):
+            return p+Vector((u*math.cos(angle)-v*math.sin(angle),
+                              u*math.sin(angle)+v*math.cos(angle),z))
+        soft(label+' body',pq(0,0,.105),(.38,.30,.21),dark,angle,r=.025)
+        soft(label+' scanner lid',pq(0,.015,.221),(.35,.27,.025),leather,angle)
+        soft(label+' output tray',pq(0,-.205,.025),(.30,.19,.025),dark,angle)
+        soft(label+' paper sheet',pq(0,-.18,.045),(.21,.18,.003),ceramic,angle,r=.001)
+    printer('console inkjet',wq(-.49,0,.79),a)
+
+    # Second compact workstation between the console and entrance.
+    workstation = Vector(pt((855,876),fz))
+    def sq(u,v,z):
+        return workstation+Vector((-v,u,z))
+    soft('second workstation oak top',sq(0,0,.74),(.80,.47,.035),oak,a)
+    soft('second workstation lower shelf',sq(0,0,.18),(.72,.40,.02),steel,a)
+    for u in (-.35,.35):
+        for v in (-.18,.18):
+            beam('Den photo workstation metal leg',sq(u,v,0),sq(u,v,.72),.024,steel,group)
+    monitor('second workstation monitor',sq(0,0,.765),a,.49)
+    soft('second keyboard',sq(0,-.15,.785),(.43,.13,.022),dark,a)
+    soft('printer wicker basket',sq(.03,-.05,.12),(.39,.35,.24),wicker,a)
+    printer('second laser printer',sq(.03,-.05,.25),a)
+
+    # Low filing cabinets flank the front window at plan x=923,y=1020.
+    for x in (866,986):
+        cabinet = Vector(pt((x,1001),fz))
+        soft('oak filing cabinet',cabinet+Vector((0,0,.40)),(.72,.45,.79))
+        soft('file cabinet top',cabinet+Vector((0,0,.82)),(.76,.49,.045))
+        for z in (.23,.59):
+            soft('file drawer face',cabinet+Vector((0,.242,z)),(.65,.028,.31))
+            for side in (-1,1):
+                soft('file drawer handle mount',cabinet+Vector((side*.10,.267,z)),(.022,.026,.035),steel)
+            beam('Den photo file drawer pull',cabinet+Vector((-.10,.285,z)),
+                 cabinet+Vector((.10,.285,z)),.015,steel,group)
+        # Small decorative globe, modeled as latitude rings and a base.
+        globe = cabinet+Vector((0,0,1.03))
+        round_part('globe stand foot',cabinet+Vector((0,0,.865)),.07,.07,.025,oak)
+        beam('Den photo globe stem',cabinet+Vector((0,0,.88)),globe,.019,steel,group)
+        for row in range(13):
+            t = -math.pi/2+(row+.5)*math.pi/13
+            radius = .115*math.cos(t)
+            round_part('decorative globe latitude',globe+Vector((0,0,.115*math.sin(t))),
+                       radius,radius,.023,blue if x == 866 else oak)
+
+    # Wooden spindle chair centered below the window, facing into the office.
+    visitor = Vector(pt((923,1000),fz))
+    soft('visitor wood seat',visitor+Vector((0,0,.43)),(.46,.43,.06),oak)
+    soft('visitor blue seat cushion',visitor+Vector((0,0,.485)),(.43,.39,.065),blue,r=.025)
+    for x in (-.18,.18):
+        for y in (-.16,.16):
+            beam('Den photo visitor chair leg',visitor+Vector((x,y,0)),
+                 visitor+Vector((x,y,.41)),.03,oak,group)
+    for i in range(7):
+        x = -.20+i*.40/6
+        beam('Den photo visitor back spindle',visitor+Vector((x,-.18,.44)),
+             visitor+Vector((x,-.21,.96)),.016,oak,group)
+    beam('Den photo visitor chair crest',visitor+Vector((-.25,-.21,.97)),
+         visitor+Vector((.25,-.21,.97)),.04,oak,group)
+
+    soft('sand rug border',pt((945,940),fz+.008),(2.45,2.25,.012),border)
+    soft('sand rug center',pt((945,940),fz+.016),(2.24,2.04,.004),rugmat,r=.003)
+    lamp = dq(.39,.05,.81)
+    round_part('desk lamp foot',lamp,.09,.09,.025,ivory)
+    beam('Den photo desk lamp stem',lamp+Vector((0,0,.02)),lamp+Vector((0,0,.40)),.029,ivory,group)
+    round_part('desk lamp collar',lamp+Vector((0,0,.38)),.055,.055,.04,ivory)
+    # Hollow tapered lampshade.
+    vs,fs = [],[]
+    n = 40
+    for z,r in ((.37,.22),(.66,.13),(.66,.124),(.37,.214)):
+        vs.extend(tuple(lamp+Vector((r*math.cos(i*2*math.pi/n),r*math.sin(i*2*math.pi/n),z)))
+                  for i in range(n))
+    for row in range(3):
+        for i in range(n):
+            a,b = row*n+i,row*n+(i+1)%n
+            fs.append((a,b,b+n,a+n))
+    mesh('Den photo tapered desk lamp shade',vs,fs,shade,group)
+
+    fan = Vector(pt((945,917),0))
+    round_part('ceiling canopy',fan+Vector((0,0,3.13)),.075,.075,.08,ivory)
+    beam('Den photo fan downrod',fan+Vector((0,0,2.89)),fan+Vector((0,0,3.10)),.03,ivory,group)
+    round_part('fan motor',fan+Vector((0,0,2.85)),.13,.13,.12,ivory)
+    for i in range(5):
+        t = i*2*math.pi/5
+        soft('fan blade',fan+Vector((.36*math.cos(t),.36*math.sin(t),2.88)),
+             (.52,.14,.023),ivory,t,r=.02)
+    round_part('fan frosted light',fan+Vector((0,0,2.73)),.08,.08,.12,ceramic)
+    assert 896+.72/SCALE < 954  # Desk stops before bath doorway.
+    assert 1006+.38/SCALE < 1032-.115/(2*SCALE)
+    assert 946+.80/SCALE < 1020
+    root['den_furniture_reference'] = (
+        'User den photo: pale oak desk, black rolling executive chair, bowed '
+        'cream computer console, secondary workstation, monitors/printers/tower, '
+        'two filing cabinets and globes, spindle chair, sand rug, lamp and fan; '
+        'sizes and placement estimated; wallpaper and architecture unchanged'
+    )
+
+
 def main():
     """Manual Blender entry point; independent of house.py and its globals."""
     import bpy
@@ -1624,7 +1823,10 @@ def main():
                           fz=floor_z,ceramic=ceramic)
     build_pool_patio_furniture(material=material,box=box,mesh=mesh,
                               beam=beam,pt=pt,root=root,SCALE=scale)
-    print('Interior furnishings and pool patio set rebuilt; house geometry unchanged.')
+    build_den_furniture(material=material,box=box,mesh=mesh,
+                        beam=beam,pt=pt,root=root,SCALE=scale,
+                        fz=floor_z,dark=dark,ceramic=ceramic)
+    print('Interior furnishings, den and pool patio set rebuilt; house geometry unchanged.')
 
 
 if __name__ == '__main__':
