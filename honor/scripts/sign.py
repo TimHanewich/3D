@@ -7,7 +7,7 @@ Creates a white, dark-trimmed two-post sign facing the street (-Y):
 
 Only this script's HONOR_SIGN collection is replaced on rerun. No existing
 house, pool, environment, camera or lighting data are changed.
-Lit materials are the default, including the printed photograph.
+Base Color-only materials; the photograph is an approved texture exception.
 Sets scene-wide Standard/sRGB color management; no companion script required.
 Appearance varies with lighting. All generated materials use lit Principled shaders.
 Text stays editable and uses Blender's built-in font. A second sign to the
@@ -181,7 +181,7 @@ def material(name, rgb):
     mat.diffuse_color = color
     shader = mat.node_tree.nodes.get('Principled BSDF')
     shader.inputs['Base Color'].default_value = color
-    shader.inputs['Roughness'].default_value = 0.57
+    # Only Base Color is customized.
     return mat
 
 
@@ -282,6 +282,8 @@ for side in (-1, 1):
         (x + 0.057, 0.137, photo_top + 0.11), DARK, frame=PHOTO_FRAME)
 
 PHOTO_MAT = material('printed photograph', (1.0, 1.0, 1.0))
+# User-approved exception: the photograph feeds Base Color only.
+# All other Principled BSDF inputs remain at their defaults.
 nodes, links = PHOTO_MAT.node_tree.nodes, PHOTO_MAT.node_tree.links
 texture = nodes.new('ShaderNodeTexImage')
 texture.image = photo
@@ -320,4 +322,4 @@ bpy.context.view_layer.update()
 print('Honor front-lawn signs added: ' + SIGN_TEXT)
 print('Photo sign placed to the left: ' + PHOTO_PATH)
 print('Existing models untouched. Rerun to replace only these signs.')
-print('All materials are lit; photograph retained.')
+print('Base Color-only materials; photograph retained as approved texture exception.')

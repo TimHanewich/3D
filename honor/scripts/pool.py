@@ -4,7 +4,7 @@ RUN: Run the house script first, then run this file in Blender's Text Editor.
 This file NEVER imports, executes, edits, deletes or recolors the house. It only
 replaces its own HONOR_POOL collection when rerun. No cameras, lights, ground
 plane, landscaping, simulations or external textures are added.
-Lit Principled materials and refractive water are the default.
+Flat-color Principled materials only, including opaque water.
 Sets scene-wide Standard/sRGB color management; no companion script required.
 Cage structure is retained without screen sheets by default.
 Appearance varies with lighting. All surface materials use lit Principled shaders.
@@ -184,20 +184,7 @@ def material(name, rgb, roughness=0.6, noise=0.0, metallic=0.0):
     mat.diffuse_color = color(rgb)
     bsdf = mat.node_tree.nodes.get('Principled BSDF')
     bsdf.inputs['Base Color'].default_value = color(rgb)
-    bsdf.inputs['Roughness'].default_value = roughness
-    bsdf.inputs['Metallic'].default_value = metallic
-    if noise:
-        nodes, links = mat.node_tree.nodes, mat.node_tree.links
-        coords = nodes.new('ShaderNodeTexCoord')
-        texture = nodes.new('ShaderNodeTexNoise')
-        texture.inputs['Scale'].default_value = 150.0
-        texture.inputs['Detail'].default_value = 2.0
-        links.new(coords.outputs['Object'], texture.inputs['Vector'])
-        bump = nodes.new('ShaderNodeBump')
-        bump.inputs['Strength'].default_value = 0.22
-        bump.inputs['Distance'].default_value = noise
-        links.new(texture.outputs['Fac'], bump.inputs['Height'])
-        links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+    # Base Color only; legacy roughness/noise/metallic arguments are ignored.
     return mat
 
 
@@ -224,32 +211,7 @@ TILES = [material('blue waterline ceramic %02d' % i, (0.16 * f, 0.30 * f, 0.405 
 
 def water_material(name, volume=False):
     mat = material(name, (0.94, 0.985, 1.0), 0.10)
-    nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    bsdf = nodes.get('Principled BSDF')
-    socket = bsdf.inputs.get('Transmission Weight')
-    if socket is None:
-        socket = bsdf.inputs.get('Transmission')
-    if socket is not None:
-        socket.default_value = 1.0
-    bsdf.inputs['IOR'].default_value = 1.333
-    coords = nodes.new('ShaderNodeTexCoord')
-    noise = nodes.new('ShaderNodeTexNoise')
-    noise.inputs['Scale'].default_value = 8.0 if volume else 26.0
-    noise.inputs['Detail'].default_value = 2.5
-    links.new(coords.outputs['Object'], noise.inputs['Vector'])
-    bump = nodes.new('ShaderNodeBump')
-    bump.inputs['Strength'].default_value = 0.13
-    bump.inputs['Distance'].default_value = 0.006 if volume else 0.002
-    links.new(noise.outputs['Fac'], bump.inputs['Height'])
-    links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
-    if volume:
-        absorption = nodes.new('ShaderNodeVolumeAbsorption')
-        absorption.inputs['Color'].default_value = (0.55, 0.90, 1.0, 1.0)
-        absorption.inputs['Density'].default_value = 0.065
-        links.new(absorption.outputs['Volume'], nodes.get('Material Output').inputs['Volume'])
-    # Enable only material-local compatibility flags; leave render engine alone.
-    if hasattr(mat, 'use_screen_refraction'):
-        mat.use_screen_refraction = True
+    # Solid water tint only: no refraction, bump or volume shader.
     return mat
 
 
@@ -259,41 +221,7 @@ M['sheet'] = water_material('clear falling water sheet')
 
 def screen_material():
     mat = material('fine dark insect/barrier screen - procedural open weave', (0.16, 0.15, 0.14), 0.8)
-    nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    coords = nodes.new('ShaderNodeTexCoord')
-    separate = nodes.new('ShaderNodeSeparateXYZ')
-    links.new(coords.outputs['UV'], separate.inputs[0])
-    masks = []
-    # Visually estimated weave; the sheet does not specify exact standard pitch.
-    for output, pitch in (('X', 0.0014), ('Y', 0.0018)):
-        scale = nodes.new('ShaderNodeMath')
-        scale.operation = 'MULTIPLY'
-        scale.inputs[1].default_value = 1.0 / pitch
-        links.new(separate.outputs[output], scale.inputs[0])
-        fract = nodes.new('ShaderNodeMath')
-        fract.operation = 'FRACT'
-        links.new(scale.outputs[0], fract.inputs[0])
-        strand = nodes.new('ShaderNodeMath')
-        strand.operation = 'LESS_THAN'
-        strand.inputs[1].default_value = 0.075
-        links.new(fract.outputs[0], strand.inputs[0])
-        masks.append(strand)
-    combine = nodes.new('ShaderNodeMath')
-    combine.operation = 'MAXIMUM'
-    links.new(masks[0].outputs[0], combine.inputs[0])
-    links.new(masks[1].outputs[0], combine.inputs[1])
-    transparent = nodes.new('ShaderNodeBsdfTransparent')
-    mix = nodes.new('ShaderNodeMixShader')
-    links.new(combine.outputs[0], mix.inputs[0])
-    links.new(transparent.outputs[0], mix.inputs[1])
-    strand_shader = nodes.get('Principled BSDF')
-    links.new(strand_shader.outputs[0], mix.inputs[2])
-    links.new(mix.outputs[0], nodes.get('Material Output').inputs['Surface'])
-    if hasattr(mat, 'surface_render_method'):
-        mat.surface_render_method = 'DITHERED'
-    elif hasattr(mat, 'blend_method'):
-        mat.blend_method = 'HASHED'
-    mat.diffuse_color = (0.04, 0.035, 0.03, 0.12)
+    # Flat opaque screen color. Screen geometry remains disabled by default.
     return mat
 
 

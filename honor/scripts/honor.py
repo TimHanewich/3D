@@ -126,7 +126,7 @@ SEED = 1701
 
 # GLB / Three.js glazing: lightweight alpha blending, not refractive glass.
 # 0 = invisible, 1 = opaque. Keep a faint tint so the panes remain visible.
-GLASS_OPACITY = 0.12
+GLASS_OPACITY = 0.12  # Legacy metadata only; glazing materials are now opaque.
 GLASS_RGB = (0.88, 0.95, 0.98)
 GLASS_ROUGHNESS = 0.08
 assert 0.0 <= GLASS_OPACITY < 1.0
@@ -362,54 +362,15 @@ def material(name, rgb, roughness=0.65, noise=0.0, metallic=0.0):
     mat.diffuse_color = rgba
     bsdf = mat.node_tree.nodes.get('Principled BSDF')
     bsdf.inputs['Base Color'].default_value = rgba
-    bsdf.inputs['Roughness'].default_value = roughness
-    bsdf.inputs['Metallic'].default_value = metallic
-    if noise:
-        nodes, links = mat.node_tree.nodes, mat.node_tree.links
-        tex = nodes.new('ShaderNodeTexNoise')
-        tex.inputs['Scale'].default_value = 125.0
-        tex.inputs['Detail'].default_value = 2.0
-        coords = nodes.new('ShaderNodeTexCoord')
-        links.new(coords.outputs['Object'], tex.inputs['Vector'])
-        bump = nodes.new('ShaderNodeBump')
-        bump.inputs['Strength'].default_value = 0.22
-        bump.inputs['Distance'].default_value = noise
-        links.new(tex.outputs['Fac'], bump.inputs['Height'])
-        links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+    # Base Color only; legacy roughness/noise/metallic arguments are ignored.
     return mat
 
 
 def transparent_glass_material():
-    """Core glTF alphaMode=BLEND; no transmission extension required."""
-    mat = material('Glass | transparent GLB glazing', GLASS_RGB, GLASS_ROUGHNESS)
-    bsdf = mat.node_tree.nodes.get('Principled BSDF')
-    rgba = tuple(linear(c) for c in GLASS_RGB) + (GLASS_OPACITY,)
-    mat.diffuse_color = rgba
-    bsdf.inputs['Base Color'].default_value = rgba
-    bsdf.inputs['Alpha'].default_value = GLASS_OPACITY
-    # Alpha blending is intentional: layered windows should remain see-through
-    # without relying on a renderer's transmission/refraction pass.
-    transmission = bsdf.inputs.get('Transmission Weight')
-    if transmission is None:
-        transmission = bsdf.inputs.get('Transmission')
-    if transmission is not None:
-        transmission.default_value = 0.0
-    # Blender 4.2+ and legacy 3.6/4.0/4.1 material settings respectively.
-    if hasattr(mat, 'surface_render_method'):
-        mat.surface_render_method = 'BLENDED'
-    elif hasattr(mat, 'blend_method'):
-        mat.blend_method = 'BLEND'
-    else:
-        raise RuntimeError('This Blender version has no supported glass alpha-blend setting.')
-    mat.use_backface_culling = False  # Exports as doubleSided for thin panes.
-    if hasattr(mat, 'use_transparency_overlap'):
-        mat.use_transparency_overlap = False
-    elif hasattr(mat, 'show_transparent_back'):
-        mat.show_transparent_back = False
-    if hasattr(mat, 'shadow_method'):
-        mat.shadow_method = 'NONE'
+    """Legacy helper name; glazing now uses an opaque flat-color material."""
+    mat = material('Glass | transparent GLB glazing', GLASS_RGB)
     mat['honor_glazing'] = True
-    mat['finish_note'] = 'Alpha-blended glass approximation; not physical refraction'
+    mat['finish_note'] = 'Opaque solid Base Color; no alpha or transmission customization'
     return mat
 
 

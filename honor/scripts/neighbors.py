@@ -272,7 +272,7 @@ def material(name, rgb, roughness=0.8):
     mat.diffuse_color = color
     shader = mat.node_tree.nodes.get('Principled BSDF')
     shader.inputs['Base Color'].default_value = color
-    shader.inputs['Roughness'].default_value = roughness
+    # Only Base Color is customized; roughness is a legacy unused argument.
     return mat
 
 

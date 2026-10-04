@@ -3,7 +3,7 @@
 RUN: honor_exterior.py, then honor_pool.py, then this file in Blender's Text Editor.
 No add-ons, external textures, downloads, cameras or lights.
 Lit materials use the Solid swatch base colors without procedural color mixing.
-Bump detail is retained in Blender; appearance varies with lighting.
+Materials customize Base Color only; no textures or bump details.
 Sets scene-wide Standard/sRGB color management; no companion script required.
 All generated surface materials use lit Principled shaders.
 Rerunning replaces ONLY owned HONOR_ENVIRONMENT data. Existing house/pool objects
@@ -304,31 +304,8 @@ def material(name, rgb, second=None, scale=1.0, bump=0.0):
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = nodes.get('Principled BSDF')
     bsdf.inputs['Base Color'].default_value = rgba(rgb)
-    bsdf.inputs['Roughness'].default_value = 0.88
-    if second is not None or bump:
-        coords = nodes.new('ShaderNodeTexCoord')
-        noise = nodes.new('ShaderNodeTexNoise')
-        noise.inputs['Scale'].default_value = scale
-        noise.inputs['Detail'].default_value = 3.0
-        links.new(coords.outputs['Object'], noise.inputs['Vector'])
-        if second is not None:
-            ramp = nodes.new('ShaderNodeValToRGB')
-            ramp.color_ramp.elements[0].position = 0.25
-            ramp.color_ramp.elements[0].color = rgba(rgb)
-            ramp.color_ramp.elements[1].position = 0.75
-            ramp.color_ramp.elements[1].color = rgba(second)
-            links.new(noise.outputs['Fac'], ramp.inputs['Fac'])
-            links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
-        if bump:
-            fine = nodes.new('ShaderNodeTexNoise')
-            fine.inputs['Scale'].default_value = 95.0
-            fine.inputs['Detail'].default_value = 2.0
-            links.new(coords.outputs['Object'], fine.inputs['Vector'])
-            relief = nodes.new('ShaderNodeBump')
-            relief.inputs['Strength'].default_value = 0.24
-            relief.inputs['Distance'].default_value = bump
-            links.new(fine.outputs['Fac'], relief.inputs['Height'])
-            links.new(relief.outputs['Normal'], bsdf.inputs['Normal'])
+    # Flat-color rule: only Base Color is customized.
+    # Legacy scale/bump/second arguments are ignored.
     return mat
 
 
@@ -362,22 +339,7 @@ M.update({
 })
 # Opaque water reads well even in Solid mode and cannot reveal a false flat floor.
 # Low roughness provides reflections when preview/render lighting supports them.
-water_bsdf = M['pond_water'].node_tree.nodes.get('Principled BSDF')
-water_bsdf.inputs['Roughness'].default_value = 0.21
-water_bsdf.inputs['IOR'].default_value = 1.333
-water_nodes = M['pond_water'].node_tree.nodes
-water_links = M['pond_water'].node_tree.links
-water_coords = water_nodes.new('ShaderNodeTexCoord')
-water_noise = water_nodes.new('ShaderNodeTexNoise')
-water_noise.inputs['Scale'].default_value = 1.8
-water_noise.inputs['Detail'].default_value = 2.0
-water_bump = water_nodes.new('ShaderNodeBump')
-water_bump.inputs['Strength'].default_value = 0.14
-water_bump.inputs['Distance'].default_value = 0.018
-water_links.new(water_coords.outputs['Object'], water_noise.inputs['Vector'])
-water_links.new(water_noise.outputs['Fac'], water_bump.inputs['Height'])
-water_links.new(water_bump.outputs['Normal'], water_bsdf.inputs['Normal'])
-M['pond_dark'].node_tree.nodes.get('Principled BSDF').inputs['Roughness'].default_value = 0.66
+# Pond water and lining retain only their solid Base Color.
 
 
 # -------------------------- direct mesh construction -------------------------

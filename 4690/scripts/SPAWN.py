@@ -1,4 +1,5 @@
-"""Player spawn marker for 4690. Run manually AFTER sign.py.
+"""Player spawn marker for 4690. Runs independently of sign.py in either order.
+Uses the matching default sign coordinates; no other script must run first.
 
 Creates a geometry-free Empty named exactly SPAWN in its own collection.
 Position is the player's CAMERA/eye position, not the player's feet.
