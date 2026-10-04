@@ -495,6 +495,227 @@ def build_pool_bedroom_furniture(*, material, box, mesh, beam, pt, root,
     )
 
 
+def build_bedroom_2_furniture(*, material, box, mesh, beam, pt, root,
+                              SCALE, fz, ceramic):
+    """Pink-and-white bedroom opposite the shared bath; photo estimates."""
+    group = 'Interior furniture'
+    white = material('Bedroom 2 ivory enamel',(.89,.88,.81),.42)
+    inset = material('Bedroom 2 recessed ivory panels',(.78,.79,.73),.52)
+    pink = material('Bedroom 2 dusty pink',(.72,.43,.49),.85,.001)
+    cloth = material('Bedroom 2 ivory floral cotton',(.89,.84,.78),.96,.001)
+    rose = material('Bedroom 2 rose print',(.67,.37,.43),.96)
+    leaf = material('Bedroom 2 print sage',(.48,.57,.42),.96)
+    cork = material('Bedroom 2 corkboard',(.39,.25,.12),.95,.002)
+    pages = material('Bedroom 2 book pages',(.76,.73,.62),.95)
+    rng = random.Random(46902633)
+
+    def soft(label,p,size,mat=white,angle=0,r=.008):
+        ob = box('Bedroom 2 photo '+label,p,size,mat,group,angle)
+        mod = ob.modifiers.new('Gentle furniture edges','BEVEL')
+        mod.width = r
+        mod.segments = 4
+        return ob
+
+    # Local head is +Y, pointing east; foot faces the west window.
+    bed = Vector(pt((281,618),fz))
+    angle = -math.pi/2
+    def q(x,y,z):
+        return bed+Vector((y,-x,z))
+    def piece(label,x,y,z,size,mat=white,r=.008):
+        return soft(label,q(x,y,z),size,mat,angle,r)
+    piece('bed platform',0,0,.32,(1.40,2.08,.14))
+    for x in (-.68,.68):
+        piece('bed side rail',x,0,.38,(.055,2.08,.20))
+        for y in (-1.03,1.03):
+            top = 1.34 if y > 0 else .72
+            piece('bed post',x,y,top/2,(.055,.055,top))
+            piece('post collar',x,y,top-.03,(.09,.09,.045))
+            piece('post finial',x,y,top+.035,(.065,.065,.085),r=.025)
+    # Arched paneled headboard built as an extruded curved outline.
+    def curved_end(label,y,low,shoulder,rise):
+        profile = [(-.66,low),(.66,low)]
+        profile += [(.66*math.cos(math.pi*i/32),
+                     shoulder+rise*math.sin(math.pi*i/32)) for i in range(33)]
+        n = len(profile)
+        verts = [tuple(q(x,y+d,z)) for d in (-.028,.028) for x,z in profile]
+        faces = [tuple(reversed(range(n))),tuple(range(n,2*n))]
+        faces += [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+        mesh('Bedroom 2 photo '+label,verts,faces,inset,group)
+        for i in range(32):
+            t0,t1 = math.pi*i/32,math.pi*(i+1)/32
+            beam('Bedroom 2 photo curved crest',
+                 q(.66*math.cos(t0),y,shoulder+rise*math.sin(t0)),
+                 q(.66*math.cos(t1),y,shoulder+rise*math.sin(t1)),.045,white,group)
+    curved_end('arched headboard',1.03,.32,1.20,.23)
+    curved_end('low curved footboard',-1.03,.29,.58,.15)
+    piece('mattress',0,0,.52,(1.33,2.00,.24),cloth,r=.065)
+    # Pleated pink dust ruffle, stopping just above the carpet.
+    for side in (-1,1):
+        for i in range(38):
+            piece('pink skirt pleat',side*.69,-1.0+(i+.5)*2/38,.27,
+                  (.025,2/38+.004,.42),pink,r=.004)
+    for i in range(25):
+        piece('foot skirt pleat',-.68+(i+.5)*1.36/25,-1.015,.27,
+              (1.36/25+.004,.025,.42),pink,r=.004)
+    # Tessellated duvet with rounded side drape and gentle fabric ripples.
+    verts,faces = [],[]
+    nx,ny = 44,58
+    def duvet(x,y):
+        drop = max(max(0,abs(x)-.64),max(0,-y-.98))
+        return q(x,y,.665-drop*1.20+.009*math.sin(x*17+y*9))
+    for j in range(ny+1):
+        for i in range(nx+1):
+            verts.append(tuple(duvet(-.85+1.70*i/nx,-1.14+1.94*j/ny)))
+    for j in range(ny):
+        for i in range(nx):
+            a = j*(nx+1)+i
+            faces.append((a,a+1,a+nx+2,a+nx+1))
+    ob = mesh('Bedroom 2 photo draped floral duvet',verts,faces,cloth,group)
+    for face in ob.data.polygons:
+        face.use_smooth = True
+    mod = ob.modifiers.new('Cotton quilt thickness','SOLIDIFY')
+    mod.thickness = .006
+    # Small rose clusters follow the duvet surface, in a single print mesh.
+    vs,fs,ids = [],[],[]
+    for j in range(16):
+        for i in range(11):
+            x = -.78+i*.15+rng.uniform(-.025,.025)
+            y = -1.08+j*.115+rng.uniform(-.02,.02)
+            for k in range(6):
+                t = k*2*math.pi/6
+                cx,cy = x+.013*math.cos(t),y+.013*math.sin(t)
+                start = len(vs)
+                for a in range(8):
+                    u = a*2*math.pi/8
+                    p = duvet(cx+.010*math.cos(u),cy+.012*math.sin(u))
+                    p.z += .005
+                    vs.append(tuple(p))
+                fs.append(tuple(range(start,start+8)))
+                ids.append(0)
+            for side in (-1,1):
+                start = len(vs)
+                for dx,dy in ((0,0),(.018,.008),(.030,0),(.018,-.008)):
+                    p = duvet(x+side*(.018+dx),y+.018+dy)
+                    p.z += .005
+                    vs.append(tuple(p))
+                fs.append(tuple(range(start,start+4)))
+                ids.append(1)
+    ob = mesh('Bedroom 2 photo scattered rose and leaf print',vs,fs,None,group)
+    for mat in (rose,leaf):
+        ob.data.materials.append(mat)
+    for face,index in zip(ob.data.polygons,ids):
+        face.material_index = index
+    for x in (-.34,.34):
+        piece('pink pillow',x,.68,.74,(.59,.44,.15),pink,r=.065)
+        piece('ivory ruffled pillow',x,.47,.78,(.51,.37,.16),cloth,r=.065)
+        for side in (-1,1):
+            piece('pillow ruffle',x+side*.26,.47,.79,(.035,.38,.08),cloth,r=.015)
+    # Small plush teddy sitting amongst the pillows.
+    piece('teddy body',0,.50,.94,(.19,.15,.25),cloth,r=.065)
+    piece('teddy head',0,.51,1.11,(.18,.15,.17),cloth,r=.065)
+    for side in (-1,1):
+        piece('teddy ear',side*.082,.51,1.18,(.065,.045,.065),cloth,r=.02)
+        piece('teddy paw',side*.11,.43,.88,(.08,.12,.09),cloth,r=.03)
+
+    # Desk/hutch on the south wall, east of the existing wardrobe opening.
+    desk = Vector(pt((337,710),fz))
+    def dq(x,y,z):
+        return desk+Vector((x,y,z))
+    soft('desk top',dq(0,0,.76),(.88,.52,.045))
+    for x in (-.40,.40):
+        soft('desk side',dq(x,0,.39),(.04,.46,.72))
+    soft('desk pencil drawer',dq(0,.235,.68),(.76,.035,.11))
+    soft('desk drawer knob',dq(0,.267,.68),(.025,.03,.025),pink,r=.01)
+    # Hutch faces north (+world Y); open center with cork backing.
+    soft('hutch corkboard',dq(0,-.19,1.25),(.48,.025,.76),cork)
+    for x in (-.42,-.27,.27,.42):
+        soft('hutch upright',dq(x,-.10,1.25),(.025,.26,.95))
+    for x in (-.345,.345):
+        for z in (.84,1.11,1.40):
+            soft('hutch cubby shelf',dq(x,-.10,z),(.15,.26,.02))
+    soft('hutch cornice',dq(0,-.10,1.74),(.94,.31,.05))
+    # Desk chair tucked in, with a pink padded seat.
+    chair = desk+Vector((0,.46,0))
+    soft('desk chair seat',chair+Vector((0,0,.44)),(.38,.38,.065),pink,r=.025)
+    for x in (-.15,.15):
+        for y in (-.15,.15):
+            beam('Bedroom 2 photo chair leg',chair+Vector((x,y,0)),
+                 chair+Vector((x,y,.42)),.027,white,group)
+        beam('Bedroom 2 photo chair back post',chair+Vector((x,.16,.40)),
+             chair+Vector((x,.16,.86)),.027,white,group)
+    soft('chair back panel',chair+Vector((0,.16,.74)),(.32,.035,.22))
+    # Decorative letter M made from four straight strokes on the hutch.
+    letter = dq(-.25,-.08,1.77)
+    for a,b in [((-.07,0),(-.07,.23)),((-.07,.23),(0,.08)),
+                ((0,.08),(.07,.23)),((.07,.23),(.07,0))]:
+        beam('Bedroom 2 photo decorative M',letter+Vector((a[0],0,a[1])),
+             letter+Vector((b[0],0,b[1])),.023,white,group)
+
+    # White armoire west of the closet, clear of the west window at y=633.
+    cabinet = Vector(pt((187,694),fz))
+    def aq(x,y,z):
+        return cabinet+Vector((-y,x,z))
+    soft('armoire body',aq(0,0,1.00),(.85,.53,1.86),white,math.pi/2)
+    for x in (-.37,.37):
+        for y in (-.20,.20):
+            soft('armoire foot',aq(x,y,.065),(.06,.06,.13))
+    for x in (-.205,.205):
+        soft('armoire door',aq(x,-.28,1.03),(.397,.035,1.77),white,math.pi/2)
+        soft('armoire inset panel',aq(x,-.304,1.03),(.31,.012,1.57),inset,math.pi/2)
+        soft('armoire knob',aq(x*.18,-.325,1.0),(.025,.03,.025),pink,r=.01)
+    for i in range(32):
+        t0,t1 = math.pi*i/32,math.pi*(i+1)/32
+        beam('Bedroom 2 photo armoire arched crown',
+             aq(.46*math.cos(t0),0,1.95+.19*math.sin(t0)),
+             aq(.46*math.cos(t1),0,1.95+.19*math.sin(t1)),.055,white,group)
+
+    # Little dollhouse-shaped bookcase near the north end of the west window.
+    doll = Vector(pt((180,582),fz))
+    def hq(x,y,z):
+        return doll+Vector((-y,x,z))
+    for x in (-.32,0,.32):
+        soft('dollhouse upright',hq(x,0,.45),(.025,.26,.88),white,math.pi/2)
+    for z in (.04,.34,.64,.91):
+        soft('dollhouse shelf',hq(0,0,z),(.66,.27,.025),white,math.pi/2)
+    soft('dollhouse back',hq(0,.13,.45),(.66,.02,.90),inset,math.pi/2)
+    for side in (-1,1):
+        beam('Bedroom 2 photo dollhouse pink roof',hq(side*.38,0,.92),
+             hq(0,0,1.18),.045,pink,group,depth=.31)
+    for i in range(6):
+        soft('dollhouse book pages',hq(-.25+i*.045,-.025,.77),(.035,.16,.20),pages,math.pi/2,r=.001)
+        soft('dollhouse book spine',hq(-.25+i*.045,-.112,.77),(.038,.012,.21),
+             pink if i%2 else leaf,math.pi/2,r=.001)
+    # Small pink display shelf on the east wall, away from the entry opening.
+    shelf = Vector(pt((362,680),1.52))
+    soft('pink wall display shelf',shelf,(.18,.49,.03),pink)
+    for y in (-.18,.18):
+        beam('Bedroom 2 photo wall shelf bracket',shelf+Vector((.07,y,-.12)),
+             shelf+Vector((-.07,y,-.015)),.025,white,group)
+
+    fan = Vector(pt((260,637),0))
+    soft('fan canopy',fan+Vector((0,0,3.135)),(.16,.16,.07),white,r=.035)
+    beam('Bedroom 2 photo fan downrod',fan+Vector((0,0,2.89)),
+         fan+Vector((0,0,3.12)),.033,white,group)
+    soft('fan motor',fan+Vector((0,0,2.87)),(.26,.26,.12),white,r=.06)
+    for i in range(5):
+        t = i*2*math.pi/5
+        soft('fan blade',fan+Vector((.37*math.cos(t),.37*math.sin(t),2.89)),
+             (.54,.14,.022),white,t,r=.025)
+    for i in range(3):
+        t = i*2*math.pi/3
+        soft('fan frosted shade',fan+Vector((.10*math.cos(t),.10*math.sin(t),2.74)),
+             (.12,.12,.14),ceramic,r=.045)
+    assert 618-.72/SCALE > 548  # Bed clear of north entrance.
+    assert 337-.47/SCALE > 300  # Desk beyond the closet footprint.
+    assert 710+.27/SCALE < 730  # Desk clear of south wall.
+    root['bedroom_2_furniture_reference'] = (
+        'User mint-bedroom photo: curved white bed, pink skirt and floral '
+        'duvet, ruffled pillows and teddy, ivory desk/hutch, M ornament, '
+        'arched armoire, pink-roof dollhouse bookcase and white ceiling fan; '
+        'sizes/placement estimated; walls, closet, window and carpet unchanged'
+    )
+
+
 def main():
     """Manual Blender entry point; independent of house.py and its globals."""
     import bpy
@@ -592,7 +813,10 @@ def main():
     build_pool_bedroom_furniture(material=material,box=box,mesh=mesh,
                                  beam=beam,pt=pt,root=root,SCALE=scale,
                                  fz=floor_z,dark=dark,ceramic=ceramic)
-    print('Family-room and Bedroom 3 furniture rebuilt; house geometry unchanged.')
+    build_bedroom_2_furniture(material=material,box=box,mesh=mesh,
+                              beam=beam,pt=pt,root=root,SCALE=scale,
+                              fz=floor_z,ceramic=ceramic)
+    print('Family-room and both bedroom furnishings rebuilt; house geometry unchanged.')
 
 
 if __name__ == '__main__':
