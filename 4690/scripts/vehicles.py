@@ -75,10 +75,6 @@ def build_vehicles():
         out = nodes.new('ShaderNodeOutputMaterial')
         shader = nodes.new('ShaderNodeBsdfPrincipled')
         shader.inputs['Base Color'].default_value = (*color, 1)
-        shader.inputs['Roughness'].default_value = rough
-        shader.inputs['Metallic'].default_value = metal
-        shader.inputs['Transmission Weight'].default_value = transmission
-        shader.inputs['IOR'].default_value = 1.45
         mat.node_tree.links.new(shader.outputs['BSDF'],out.inputs['Surface'])
         return mat
 

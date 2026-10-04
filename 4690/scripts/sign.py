@@ -46,8 +46,6 @@ def material(name, color, roughness=.5, metallic=0):
     shader = nodes.new('ShaderNodeBsdfPrincipled')
     mat.node_tree.links.new(shader.outputs['BSDF'],output.inputs['Surface'])
     shader.inputs['Base Color'].default_value = (*color, 1)
-    shader.inputs['Roughness'].default_value = roughness
-    shader.inputs['Metallic'].default_value = metallic
     return mat
 
 

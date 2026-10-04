@@ -29,8 +29,8 @@ def build_family_furniture(*, material, box, mesh, beam, pt, root,
         leaves = [material('Family foliage %d' % i,c,.85) for i,c in enumerate([
             (.09,.19,.07),(.17,.29,.10),(.23,.36,.14),(.12,.25,.13)])]
         shade = material('Family warm linen lampshades',(.95,.84,.56),.88)
-        shade.node_tree.nodes.get('Principled BSDF').inputs['Emission Color'].default_value = (1,.77,.40,1)
-        shade.node_tree.nodes.get('Principled BSDF').inputs['Emission Strength'].default_value = .18
+        # shade.node_tree.nodes.get('Principled BSDF').inputs['Emission Color'].default_value = (1,.77,.40,1)
+        # shade.node_tree.nodes.get('Principled BSDF').inputs['Emission Strength'].default_value = .18
         tvscreen = material('Family television screen',(.012,.019,.022),.15)
         rng = random.Random(4690337)
 
@@ -292,7 +292,7 @@ def build_pool_bedroom_furniture(*, material, box, mesh, beam, pt, root,
     cream = material('Bedroom 3 cream chair',(.86,.83,.70),.55)
     linen = material('Bedroom 3 ivory mattress',(.85,.82,.73),.95,.001)
     brass = material('Bedroom 3 aged brass',(.32,.23,.10),.28)
-    brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .7
+    # brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .7
     quilt = [material('Bedroom 3 quilt '+str(i),c,.96,.001) for i,c in enumerate([
         (.53,.065,.08),(.15,.24,.35),(.69,.68,.55),(.30,.39,.24),
         (.77,.73,.62),(.34,.38,.43),(.65,.24,.22)])]
@@ -724,7 +724,7 @@ def build_master_furniture(*, material, box, mesh, beam, pt, root,
     shade = material('Master warm linen shade',(.96,.87,.65),.91)
     iron = material('Master green metal rack',(.10,.22,.16),.4)
     brass = material('Master antique brass',(.43,.33,.13),.29)
-    brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .7
+    # brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .7
     blue = material('Master blue exercise mat',(.025,.12,.36),.9)
     flower = [material('Master flower print '+str(i),c,.95) for i,c in enumerate([
         (.64,.22,.32),(.32,.46,.15),(.16,.36,.52),(.75,.65,.23)])]
@@ -987,11 +987,11 @@ def build_living_furniture(*, material, box, mesh, beam, pt, root,
     pale = material('Living pale blue checks',(.42,.51,.57),.96)
     wicker = material('Living wicker honey',(.40,.23,.08),.87,.001)
     gold = material('Living lamp antique brass',(.44,.32,.10),.28)
-    gold.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
+    # gold.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
     glass = material('Living table clear glass',(.83,.94,.91),.08)
     shader = glass.node_tree.nodes.get('Principled BSDF')
-    shader.inputs['Transmission Weight'].default_value = 1.0
-    shader.inputs['IOR'].default_value = 1.45
+    # shader.inputs['Transmission Weight'].default_value = 1.0
+    # shader.inputs['IOR'].default_value = 1.45
     shade = material('Living warm lampshade',(.96,.90,.76),.9)
 
     def soft(label,p,size,mat=cream,angle=0,r=.008):
@@ -1205,12 +1205,12 @@ def build_dining_furniture(*, material, box, mesh, beam, pt, root,
     blue = material('Dining floral navy',(.025,.12,.24),.94)
     leaf = material('Dining floral blue',(.16,.34,.43),.94)
     brass = material('Dining chandelier brass',(.49,.35,.12),.24)
-    brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .8
+    # brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .8
     shade = material('Dining chandelier ivory shades',(.96,.89,.70),.88)
     glass = material('Dining cabinet clear glass',(.92,.96,.94),.08)
-    glass.node_tree.nodes.get('Principled BSDF').inputs['Transmission Weight'].default_value = 1
+    # glass.node_tree.nodes.get('Principled BSDF').inputs['Transmission Weight'].default_value = 1
     mirror = material('Dining silver mirror',(.83,.86,.85),.025)
-    mirror.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = 1
+    # mirror.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = 1
 
     def soft(label,p,size,mat=wood,angle=0,r=.006):
         ob = box('Dining photo '+label,p,size,mat,group,angle)
@@ -1405,8 +1405,8 @@ def build_pool_patio_furniture(*, material, box, mesh, beam, pt, root,
     white = material('Pool patio white enamel',(.88,.90,.85),.36)
     sling = material('Pool patio slate blue sling',(.22,.32,.39),.94,.001)
     glass = material('Pool patio textured glass',(.76,.86,.84),.17,.0005)
-    glass.node_tree.nodes.get('Principled BSDF').inputs['Transmission Weight'].default_value = .85
-    glass.node_tree.nodes.get('Principled BSDF').inputs['IOR'].default_value = 1.45
+    # glass.node_tree.nodes.get('Principled BSDF').inputs['Transmission Weight'].default_value = .85
+    # glass.node_tree.nodes.get('Principled BSDF').inputs['IOR'].default_value = 1.45
     # Living French doors are at plan y=540. North is positive world Y.
     # Keep the complete set on the existing lanai (y=410..540), rather
     # than creating or guessing additional pool/deck geometry.
@@ -1523,7 +1523,7 @@ def build_den_furniture(*, material, box, mesh, beam, pt, root,
     ivory = material('Den cream console',(.84,.82,.71),.52)
     leather = material('Den black chair leather',(.026,.031,.029),.48,.001)
     steel = material('Den satin metal',(.36,.40,.40),.27)
-    steel.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
+    # steel.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
     screen = material('Den dark monitor screen',(.009,.025,.030),.17)
     rugmat = material('Den sand rug',(.52,.47,.34),.97,.001)
     border = material('Den rug border',(.39,.35,.25),.97)
@@ -1783,7 +1783,6 @@ def main():
         output = nodes.new('ShaderNodeOutputMaterial')
         shader = nodes.new('ShaderNodeBsdfPrincipled')
         shader.inputs['Base Color'].default_value = (*color,1)
-        shader.inputs['Roughness'].default_value = roughness
         m.node_tree.links.new(shader.outputs['BSDF'],output.inputs['Surface'])
         # GLB-safe solid material; noise retained only for caller compatibility.
         return m

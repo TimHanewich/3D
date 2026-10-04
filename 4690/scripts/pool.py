@@ -71,7 +71,7 @@ def material(name,color,roughness=.5,noise=0):
     output = nodes.new('ShaderNodeOutputMaterial')
     shader = nodes.new('ShaderNodeBsdfPrincipled')
     shader.inputs['Base Color'].default_value = (*color,1)
-    shader.inputs['Roughness'].default_value = roughness
+    # Base Color only; other shader inputs retain defaults.
     mat.node_tree.links.new(shader.outputs['BSDF'],output.inputs['Surface'])
     # GLB-safe solid material; noise retained only for caller compatibility.
     return mat
@@ -85,8 +85,8 @@ tiles = [material('Blue ceramic tile %02d' % i,color,.24) for i,color in enumera
     (.025,.18,.31),(.035,.26,.43),(.06,.34,.49),(.08,.29,.40)])]
 water = material('Pool water',(.80,.96,.98),.075)
 shader = water.node_tree.nodes.get('Principled BSDF')
-shader.inputs['Transmission Weight'].default_value = 1
-shader.inputs['IOR'].default_value = 1.333
+# Transmission omitted: flat-color material.
+# IOR customization omitted.
 # GLB-safe water: retain solid tint, transmission and IOR only.
 # No procedural ripples or Blender-only volume absorption.
 

@@ -106,7 +106,7 @@ def material(name, low, high=None, scale=1, bump=0, roughness=.8):
     out = nodes.new('ShaderNodeOutputMaterial')
     shader = nodes.new('ShaderNodeBsdfPrincipled')
     shader.inputs['Base Color'].default_value = (*low, 1)
-    shader.inputs['Roughness'].default_value = roughness
+    # Base Color only; other shader inputs retain defaults.
     links.new(shader.outputs['BSDF'], out.inputs['Surface'])
     # GLB export uses solid Principled colors instead of procedural nodes.
     # Average the former ramp endpoints; plain leaf colors stay unchanged.
@@ -710,8 +710,8 @@ def portable_basketball_hoop():
     white = material('Hoop white net and target',(.89,.88,.81),roughness=.75)
     clear = material('Hoop clear backboard',(.88,.96,.95),roughness=.10)
     shader = clear.node_tree.nodes.get('Principled BSDF')
-    shader.inputs['Transmission Weight'].default_value = 1.0
-    shader.inputs['IOR'].default_value = 1.46
+    # Transmission omitted: flat-color material.
+    # IOR customization omitted.
     # Local u = along board (+Y); v = into playing area (+X).
     def q(u,v,z):
         return Vector((hx+v,hy+u,ground+z))

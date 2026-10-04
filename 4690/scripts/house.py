@@ -90,7 +90,7 @@ def material(name, color, roughness=0.6, noise=0):
     output = n.new('ShaderNodeOutputMaterial')
     shader = n.new('ShaderNodeBsdfPrincipled')
     shader.inputs['Base Color'].default_value = (*color, 1)
-    shader.inputs['Roughness'].default_value = roughness
+    # Base Color only; other shader inputs retain defaults.
     m.node_tree.links.new(shader.outputs['BSDF'], output.inputs['Surface'])
     # GLB-safe solid material; noise retained only for caller compatibility.
     return m
@@ -101,7 +101,7 @@ trim = material('Cream trim and aluminum', (0.91, 0.89, 0.78), 0.4)
 roofmat = material('Silver ivory concrete tile', (0.63, 0.66, 0.63), noise=0.009)
 tilemats = [material('Tile variation %02d' % i, (0.57+i*.019, 0.60+i*.018, 0.57+i*.019)) for i in range(6)]
 glass = material('Blue green glazing', (0.09, 0.20, 0.21), 0.16)
-glass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = 0.30
+# glass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = 0.30
 shadow = material('Dark reveal', (0.035, 0.045, 0.038))
 pavers = material('Terracotta stone paving', (0.53, 0.40, 0.30), noise=0.016)
 coping = material('Pale pool coping', (0.83, 0.82, 0.68), noise=0.009)
@@ -271,7 +271,7 @@ def double_entry(p, width=1.74, bottom=.055, spring=2.22, rise=.54):
     door_finish = material('Entry painted warm cream', (.68, .61, .46), .38)
     panel_finish = material('Entry raised panels', (.75, .68, .53), .40)
     hardware = material('Entry aged bronze hardware', (.16, .105, .045), .26)
-    hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
+    # hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
     u = Vector((*u2,0)); n = Vector((-u.y,u.x,0)); base = Vector(pt(p))
     def q(x,z,offset):
         return base+u*x+n*offset+Vector((0,0,z))
@@ -358,7 +358,7 @@ def pool_bath_door():
     difference(wall,facade_prism('Pool bath door cutter',p,u2,profile,.65,0,None))
     finish = material('Pool bath door ivory paint', (.83, .81, .70), .40)
     hardware = material('Pool bath door bronze hardware', (.16, .105, .045), .28)
-    hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
+    # hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
     # Capture leaf parts only; casing stays fixed and no backing blocks entry.
     leaf_before = set(root.all_objects)
     facade_prism(name+' solid leaf',p,u2,
@@ -402,7 +402,7 @@ def french_doors(name,p,width,bottom=.035,top=2.62):
     u = Vector((*u2,0)); n = Vector((-u.y,u.x,0)); base = Vector(pt(p))
     paint = material('French door white paint', (.94, .93, .88), .35)
     hardware = material('French door satin brass', (.48, .36, .17), .28)
-    hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
+    # hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
     def q(x,z,offset):
         return base+u*x+n*offset+Vector((0,0,z))
     def rectangle(x0,x1,z0,z1):
@@ -828,9 +828,7 @@ def build_interior():
     trim = material('Interior soft ivory trim', (.75,.73,.67), .58)
     ceiling_paint = material('Interior matte ceiling', (.68,.67,.63), .95)
     plaster_shader = paint.node_tree.nodes.get('Principled BSDF')
-    specular = plaster_shader.inputs.get('Specular IOR Level')
-    if specular is not None:
-        specular.default_value = .20
+    # No specular customization: Base Color only.
     wood = material('Interior oak flooring', (.43,.29,.16), .65, .002)
     carpet = material('Interior warm neutral carpet', (.58,.53,.44), .95, .003)
     tile = material('Interior limestone tile', (.72,.69,.60), .65, .003)
@@ -840,15 +838,15 @@ def build_interior():
     stone = material('Interior quartz worktops', (.90,.88,.81), .32)
     ceramic = material('Interior white porcelain', (.94,.94,.91), .20)
     metal = material('Interior brushed nickel', (.48,.51,.52), .26)
-    metal.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .8
+    # metal.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .8
     dark = material('Interior appliance black', (.028,.033,.038), .25)
     fabric = material('Interior oatmeal upholstery', (.64,.59,.49), .95)
     bedding = material('Interior ivory linen', (.88,.86,.79), .95)
     accent = material('Interior muted sage', (.27,.37,.32), .9)
     shower_glass = material('Interior clear shower glass', (.96,.99,.98), .08)
     shower_shader = shower_glass.node_tree.nodes.get('Principled BSDF')
-    shower_shader.inputs['Transmission Weight'].default_value = 1.0
-    shower_shader.inputs['IOR'].default_value = 1.45
+    # shower_shader.inputs['Transmission Weight'].default_value = 1.0
+    # shower_shader.inputs['IOR'].default_value = 1.45
     fz = INTERIOR_FLOOR_Z + .009
     thick = INTERIOR_WALL_THICKNESS
 
@@ -1251,7 +1249,7 @@ def build_interior():
         honey = material('Kitchen honey oak', (.57,.31,.095), .42, .001)
         splash = material('Kitchen cream backsplash', (.80,.75,.63), .43)
         hardware = material('Kitchen satin pulls', (.49,.45,.32), .24)
-        hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .8
+        # hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .8
 
         # Solid midpoint of the former granite ramp for GLB export.
         granite.diffuse_color = (.1095,.128,.096,1)
@@ -1695,8 +1693,8 @@ def build_interior():
         block('rear soffit',(400,704,593,735),2.43,2.68)
         lens = material('Kitchen warm downlight lenses',(1.0,.84,.53),.25)
         shader = lens.node_tree.nodes.get('Principled BSDF')
-        shader.inputs['Emission Color'].default_value = (1.0,.78,.43,1)
-        shader.inputs['Emission Strength'].default_value = 2.0
+        # shader.inputs['Emission Color'].default_value = (1.0,.78,.43,1)
+        # shader.inputs['Emission Strength'].default_value = 2.0
         lights = [(397,y) for y in (614,650,690,720)]
         lights += [(x,707) for x in (438,480,524,562)]
         for p in lights:
@@ -1954,8 +1952,8 @@ def build_interior():
         # Recessed warm lenses only: do not introduce scene lights.
         lens = material('Fireplace niche warm lenses',(1.0,.79,.42),.3)
         shader = lens.node_tree.nodes.get('Principled BSDF')
-        shader.inputs['Emission Color'].default_value = (1.0,.73,.34,1)
-        shader.inputs['Emission Strength'].default_value = 2.0
+        # shader.inputs['Emission Color'].default_value = (1.0,.73,.34,1)
+        # shader.inputs['Emission Strength'].default_value = 2.0
         for x in (-.40,.40):
             part('niche downlight rim',x-.045,x+.045,.24,.33,2.365,2.38,metal)
             part('niche downlight lens',x-.032,x+.032,.25,.32,2.36,2.365,lens)
