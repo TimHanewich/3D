@@ -77,6 +77,11 @@
         </fieldset>
         <input id="scene-upload" type="file" accept=".glb" aria-label="Choose your own GLB scene" hidden>
       </section>
+      <section style="margin: 24px 0;">
+        <label for="fov">Field of view: <output id="fov-value" for="fov">70°</output></label>
+        <input id="fov" type="range" min="40" max="110" step="1" value="70" style="display: block; width: 100%; margin: 12px 0; accent-color: #a6dfca;">
+        <button id="fov-reset" type="button" style="padding: 8px 12px; font-size: 12px;">Reset to 70°</button>
+      </section>
       <div class="keys">
         <span><kbd>W A S D</kbd> Move</span><span><kbd>Mouse</kbd> Look around</span>
         <span><kbd>Shift</kbd> Move faster</span><span><kbd>Esc</kbd> Pause</span>
@@ -152,6 +157,19 @@
       const scene = new THREE.Scene();
       scene.background = new THREE.Color('#bcdce8');
       const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.08, 2000);
+      const fovInput = document.querySelector('#fov');
+      const fovValue = document.querySelector('#fov-value');
+      function updateFov() {
+        camera.fov = Number(fovInput.value);
+        camera.updateProjectionMatrix();
+        fovValue.value = camera.fov + '°';
+      }
+      fovInput.addEventListener('input', updateFov);
+      document.querySelector('#fov-reset').addEventListener('click', () => {
+        fovInput.value = '70';
+        updateFov();
+      });
+      updateFov();
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
       renderer.setSize(innerWidth, innerHeight);
