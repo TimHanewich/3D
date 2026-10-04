@@ -809,7 +809,16 @@ def build_interior():
         root.children.link(col)
         groups[name] = col
 
-    paint = material('Interior warm white plaster', (.86,.84,.78), .82)
+    # Lower-reflectance warm plaster keeps the interior from reading as
+    # near-white under the Material Preview environment. Separate interior
+    # trim/ceiling finishes preserve contrast without changing exterior paint.
+    paint = material('Interior warm white plaster', (.58,.56,.51), .90, .001)
+    trim = material('Interior soft ivory trim', (.75,.73,.67), .58)
+    ceiling_paint = material('Interior matte ceiling', (.68,.67,.63), .95)
+    plaster_shader = paint.node_tree.nodes.get('Principled BSDF')
+    specular = plaster_shader.inputs.get('Specular IOR Level')
+    if specular is not None:
+        specular.default_value = .20
     wood = material('Interior oak flooring', (.43,.29,.16), .65, .002)
     carpet = material('Interior warm neutral carpet', (.58,.53,.44), .95, .003)
     tile = material('Interior limestone tile', (.72,.69,.60), .65, .003)
@@ -2116,11 +2125,19 @@ def build_interior():
         # Bar-height oak stools are built by photo_kitchen().
         table('Garage workbench',(423,1197),2.40,.66,.91)
 
+    # Tiny edge bevels make actual wall returns and skirting edges readable
+    # without adding artificial seams across otherwise continuous plaster.
+    for ob in groups['Interior walls'].objects:
+        if ob.type == 'MESH':
+            bevel = ob.modifiers.new('Interior edge definition','BEVEL')
+            bevel.width = .002
+            bevel.segments = 2
+
     if MAKE_INTERIOR_CEILINGS:
         # One level across all rooms, including garage and optional pool bath.
         # Embed the underside slightly into wall tops to avoid light gaps.
         ceiling = prism('Interior continuous flat ceiling',outline,
-                        WALL_HEIGHT-.02,WALL_HEIGHT+.06,paint,
+                        WALL_HEIGHT-.02,WALL_HEIGHT+.06,ceiling_paint,
                         'Interior ceilings')
         ceiling['underside_z'] = WALL_HEIGHT-.02
     root['interior_reference'] = 'User supplied 4690 Deer Creek floorplan, 1440px'
