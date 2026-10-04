@@ -1686,6 +1686,129 @@ def build_neighborhood_roads():
 
 build_neighborhood_roads()
 
+# -------------------------- dense driveway-left photo greenery --------------------------
+MAKE_DENSE_DRIVEWAY_LEFT_GREENERY = True
+DRIVEWAY_LEFT_HEDGE_HEIGHT = 3.25  # Photo estimate; irregular 2.6..3.8 m screen.
+
+
+def add_dense_driveway_left_greenery():
+    if not MAKE_DENSE_DRIVEWAY_LEFT_GREENERY:
+        return
+    state = rng.getstate()
+    rng.seed(SEED+1047)
+    group = 'Dense driveway left greenery'
+    col = bpy.data.collections.new(PREFIX+'_Dense_driveway_left_greenery')
+    root.children.link(col)
+    groups[group] = col
+    prior = set(root.all_objects)
+    dark_green = material('Driveway thicket shaded interior',(.018,.047,.012),
+                          (.045,.10,.023),9,.008)
+    # West/left of the curved approach, continuing the roadside oak island
+    # toward the existing hoop and outer palm. All trunks stay off concrete.
+    path = [(-20.45,-8.0),(-20.00,-6.0),(-20.15,-4.0),
+            (-20.30,-2.0),(-20.30,0.0),(-20.15,2.0),(-19.70,4.0)]
+
+    def clear_of_drive(x,y,radius):
+        if inside((x,y),drive):
+            return False
+        p = Vector((x,y))
+        distance = float('inf')
+        for a,b in zip(drive,drive[1:]+drive[:1]):
+            a,b = Vector(a),Vector(b)
+            d = b-a
+            t = max(0,min(1,(p-a).dot(d)/max(d.length_squared,1e-12)))
+            distance = min(distance,(p-a-d*t).length)
+        # Keep a small visible mulch margin along the driveway edge.
+        return distance > radius+.18
+
+    def core(label,center,radii):
+        vs,fs = [],[]
+        rows,sides = 10,18
+        for row in range(rows):
+            phi = -math.pi/2+.04+(math.pi-.08)*row/(rows-1)
+            for j in range(sides):
+                a = j*math.tau/sides
+                uneven = 1+.07*math.sin(a*3+row*.8)
+                vs.append((center[0]+radii[0]*math.cos(phi)*math.cos(a)*uneven,
+                           center[1]+radii[1]*math.cos(phi)*math.sin(a)*uneven,
+                           center[2]+radii[2]*math.sin(phi)))
+        for row in range(rows-1):
+            for j in range(sides):
+                a,b = row*sides+j,row*sides+(j+1)%sides
+                fs.append((a,b,b+sides,a+sides))
+        fs += [tuple(reversed(range(sides))),
+               tuple(range((rows-1)*sides,rows*sides))]
+        mesh(label,vs,fs,dark_green,group,smooth=True)
+
+    try:
+        # Continuous irregular mulch strip, not a raised wall or new fence.
+        east = [(x+.70,y) for x,y in path]
+        west = [(x-1.65,y) for x,y in reversed(path)]
+        polygon = smooth_loop(east+west,2)
+        assert all(not inside(p,drive) for p in polygon)
+        prism('Driveway left dense thicket mulch',polygon,
+              LAWN_Z-.010,BED_Z+.003,mulch,group)
+        if MAKE_SMALL_PLANTS:
+            count = 23
+            for i in range(count):
+                t = i*(len(path)-1)/(count-1)
+                segment = min(len(path)-2,int(t))
+                p = Vector(path[segment]).lerp(Vector(path[segment+1]),t-segment)
+                for layer in range(2):
+                    x = p.x-layer*.90+rng.uniform(-.10,.10)
+                    y = p.y+rng.uniform(-.14,.14)
+                    r = .63 if layer == 0 else .80
+                    if not clear_of_drive(x,y,r+.12):
+                        continue
+                    # Protect the hoop's base and its immediate service space.
+                    if math.hypot(x-HOOP_POSITION[0],y-HOOP_POSITION[1]) < r+1.0:
+                        continue
+                    h = (1.75 if layer == 0 else DRIVEWAY_LEFT_HEDGE_HEIGHT)
+                    h += rng.uniform(-.35,.50)
+                    clusters = [((x,y,BED_Z+h*.49),(r,r*.91,h*.48)),
+                                ((x+.18,y-.15,BED_Z+h*.73),(r*.73,r*.75,h*.28)),
+                                ((x-.22,y+.16,BED_Z+h*.65),(r*.78,r*.72,h*.33))]
+                    label = 'Driveway left thicket %02d layer %d'%(i,layer)
+                    for j,(center,radii) in enumerate(clusters):
+                        core(label+' shaded lobe %d'%j,center,
+                             tuple(v*.88 for v in radii))
+                    leaf_cloud(label+' detailed leaves',clusters,foliage[:4],
+                               group,density=800 if layer else 550,size=.16)
+                    tube(label+' branching stems',[(x,y,BED_Z),
+                         (x+.04,y,h*.45),(x-.12,y+.08,h*.77)],
+                         [.055,.029,.008],bark,group,7)
+            # Lower strap-leaf planting softens the mulch edge.
+            for i,(x,y) in enumerate(path):
+                if clear_of_drive(x+.18,y,.48):
+                    strap_plant('Driveway left lush understory %02d'%i,
+                                x+.18,y,.85,.40,foliage,36)
+        if MAKE_PALMS:
+            # Multiple slim stems at staggered heights emulate the thick
+            # tropical screen; crowns arch above rather than onto the paving.
+            for index,(x,y,h) in enumerate([(-21.1,-6.8,4.5),(-21.45,-3.5,5.8),
+                                           (-21.55,-.4,4.9),(-20.9,3.0,6.2)]):
+                for stem in range(3):
+                    sx,sy = x+(stem-1)*.30,y+(stem%2)*.30
+                    if clear_of_drive(sx,sy,.40):
+                        palm('Driveway left clustered palm %d stem %d'%(index,stem),
+                             sx,sy,h+stem*.45,1.65,(-.20,.08))
+        # Addition gets its own collection, including helper-created palms
+        # and strap plants. Existing site components are left untouched.
+        for ob in set(root.all_objects)-prior:
+            if col not in list(ob.users_collection):
+                col.objects.link(ob)
+            for owner in list(ob.users_collection):
+                if owner != col:
+                    owner.objects.unlink(ob)
+        col['Reference'] = 'User driveway photo: tall dense tropical greenery on west/left edge'
+        col['Height estimate meters'] = DRIVEWAY_LEFT_HEDGE_HEIGHT
+        col['Preserved'] = 'Driveway, hoop, street, house, pool and existing planting'
+    finally:
+        rng.setstate(state)
+
+
+add_dense_driveway_left_greenery()
+
 # Reference-only metadata travels with the generated collection.
 root['Coordinate system'] = 'Meters; same xy() origin as house.py and pool.py; front -Y'
 root['Accuracy'] = 'Photo-inspired estimated site, not survey or construction geometry'
