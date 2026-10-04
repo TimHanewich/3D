@@ -17,9 +17,9 @@ GROUND_Z = -.055        # Same ground elevation as sign.py.
 COLLECTION_NAME = 'H4690_Spawn'
 OWNER = '4690_spawn_script'
 
-panel = bpy.data.objects.get('H4690_AddressSign_Address panel')
-if panel is None or panel.type != 'MESH':
-    raise RuntimeError('Address panel not found. Run sign.py before SPAWN.py.')
+# Independent placement, matching sign.py's default address-sign location.
+# Update this setting too if you customize the sign position.
+SIGN_POSITION = (-9.45, -14.25)
 if DISTANCE_IN_FRONT <= 0 or EYE_HEIGHT <= 0:
     raise ValueError('Spawn distance and eye height must be positive.')
 
@@ -27,20 +27,10 @@ existing = bpy.data.objects.get('SPAWN')
 if existing is not None and existing.get('spawn_owner') != OWNER:
     raise RuntimeError('An unrelated object already has the name SPAWN; left untouched.')
 
-bpy.context.view_layer.update()
-# The panel's local -Y faces the road. Follow the actual panel transform
-# so moving/rotating the sign before running this script is respected.
-front = panel.matrix_world.to_quaternion() @ Vector((0, -1, 0))
-front.z = 0
-if front.length < 1e-6:
-    raise RuntimeError('The address sign must face horizontally.')
-front.normalize()
-center = panel.matrix_world.translation.copy()
-# Follow any vertical translation of the sign relative to sign.py's
-# original panel center (.975 m), while retaining eye-level placement.
-ground = GROUND_Z + center.z - (GROUND_Z + 1.03)
-position = center + front * DISTANCE_IN_FRONT
-position.z = ground + EYE_HEIGHT
+front = Vector((0, -1, 0))
+position = Vector((SIGN_POSITION[0], SIGN_POSITION[1], GROUND_Z))
+position += front * DISTANCE_IN_FRONT
+position.z += EYE_HEIGHT
 forward = -front  # Level gaze toward sign, not a downward camera tilt.
 
 collection = bpy.data.collections.get(COLLECTION_NAME)
