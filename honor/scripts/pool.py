@@ -47,7 +47,7 @@ BUILD_SCREEN_ENCLOSURE = True     # Keep the cage structure and door frames
 BUILD_SCREEN_MESH = False         # No cage screen sheets; open structure for GLB export
 BUILD_CHILD_BARRIER = False       # Child barrier omitted at user's request
 BUILD_EQUIPMENT = True
-BUILD_WATER = True
+BUILD_WATER = False  # Omit opaque water volume so basin, steps and benches stay visible.
 BUILD_WATERFALL = True
 
 COLLECTION_NAME = 'HONOR_POOL'
