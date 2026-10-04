@@ -711,6 +711,271 @@ def build_bedroom_2_furniture(*, material, box, mesh, beam, pt, root,
     )
 
 
+def build_master_furniture(*, material, box, mesh, beam, pt, root,
+                           SCALE, fz, dark, ceramic):
+    """Master suite furnishings from the two user photos; estimated sizes."""
+    group = 'Interior furniture'
+    ivory = material('Master ivory enamel',(.85,.82,.69),.46)
+    panel = material('Master inset enamel',(.77,.74,.61),.52)
+    cotton = material('Master white quilt cotton',(.91,.89,.82),.96,.001)
+    stitch = material('Master quilt stitching',(.78,.77,.69),.96)
+    green = material('Master gingham green',(.30,.43,.13),.93)
+    pale = material('Master gingham light green',(.60,.68,.42),.93)
+    shade = material('Master warm linen shade',(.96,.87,.65),.91)
+    iron = material('Master green metal rack',(.10,.22,.16),.4)
+    brass = material('Master antique brass',(.43,.33,.13),.29)
+    brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .7
+    blue = material('Master blue exercise mat',(.025,.12,.36),.9)
+    flower = [material('Master flower print '+str(i),c,.95) for i,c in enumerate([
+        (.64,.22,.32),(.32,.46,.15),(.16,.36,.52),(.75,.65,.23)])]
+
+    def soft(label,p,size,mat=ivory,angle=0,r=.008):
+        ob = box('Master photo '+label,p,size,mat,group,angle)
+        mod = ob.modifiers.new('Soft furniture edges','BEVEL')
+        mod.width = r
+        mod.segments = 4
+        return ob
+
+    def turned(label,p,profile,mat=ivory,segments=32):
+        base = Vector(p)
+        vs,fs = [],[]
+        for z,r in profile:
+            for i in range(segments):
+                t = i*2*math.pi/segments
+                vs.append(tuple(base+Vector((r*math.cos(t),r*math.sin(t),z))))
+        for row in range(len(profile)-1):
+            for i in range(segments):
+                a,b = row*segments+i,row*segments+(i+1)%segments
+                fs.append((a,b,b+segments,a+segments))
+        fs += [tuple(reversed(range(segments))),
+               tuple(range((len(profile)-1)*segments,len(profile)*segments))]
+        ob = mesh('Master photo '+label,vs,fs,mat,group)
+        for face in ob.data.polygons:
+            if len(face.vertices) == 4:
+                face.use_smooth = True
+        return ob
+
+    # Head points east; place the back surface exactly on the exterior wall.
+    head_depth = 1.07
+    bed_x = 1257-(.22/2+head_depth+.035)/SCALE
+    bed = Vector(pt((bed_x,612),fz))
+    angle = -math.pi/2
+    def q(x,y,z):
+        return bed+Vector((y,-x,z))
+    def piece(label,x,y,z,size,mat=ivory,r=.008):
+        return soft(label,q(x,y,z),size,mat,angle,r)
+    piece('king bed base',0,0,.30,(2.02,2.14,.30))
+    piece('king mattress',0,0,.53,(1.93,2.04,.25),cotton,r=.07)
+    for x in (-1.00,1.00):
+        piece('headboard post',x,head_depth,.73,(.065,.065,1.46))
+        piece('headboard finial',x,head_depth,1.48,(.085,.065,.075),r=.025)
+    # Solid arched panel, not a freestanding arc hovering over the furniture.
+    profile = [(-1.0,.28),(1.0,.28)]
+    profile += [(math.cos(math.pi*i/48),1.24+.36*math.sin(math.pi*i/48))
+                for i in range(49)]
+    n = len(profile)
+    vs = [tuple(q(x,head_depth+d,z)) for d in (-.035,.035) for x,z in profile]
+    fs = [tuple(reversed(range(n))),tuple(range(n,2*n))]
+    fs += [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    mesh('Master photo solid curved headboard',vs,fs,panel,group)
+    for inset,zoff in ((0,0),(.045,-.075)):
+        for i in range(48):
+            a,b = math.pi*i/48,math.pi*(i+1)/48
+            beam('Master photo headboard curved molding',
+                 q((1-inset)*math.cos(a),head_depth-.042,1.24+zoff+.36*math.sin(a)),
+                 q((1-inset)*math.cos(b),head_depth-.042,1.24+zoff+.36*math.sin(b)),
+                 .027,ivory,group)
+    # White skirt with subtle breaks and a quilt draping down three sides.
+    for side in (-1,1):
+        for i in range(32):
+            piece('white skirt fold',side*1.01,-1.03+(i+.5)*2.06/32,.25,
+                  (.024,2.06/32+.003,.40),cotton,r=.004)
+    for i in range(32):
+        piece('foot skirt fold',-1.0+(i+.5)*2/32,-1.045,.25,
+              (2/32+.003,.025,.40),cotton,r=.004)
+    def surface(x,y):
+        drop = max(max(0,abs(x)-.96),max(0,-y-1.01))
+        return q(x,y,.675-drop*1.12+.008*math.sin(x*13+y*11))
+    nx,ny = 56,52
+    vs,fs = [],[]
+    for j in range(ny+1):
+        for i in range(nx+1):
+            vs.append(tuple(surface(-1.25+2.5*i/nx,-1.30+2.13*j/ny)))
+    for j in range(ny):
+        for i in range(nx):
+            a = j*(nx+1)+i
+            fs.append((a,a+1,a+nx+2,a+nx+1))
+    quilt = mesh('Master photo draped ivory quilt',vs,fs,cotton,group)
+    for face in quilt.data.polygons:
+        face.use_smooth = True
+    mod = quilt.modifiers.new('Quilt thickness','SOLIDIFY')
+    mod.thickness = .007
+    # Fine scalloped stitched circles, batched into one surface mesh.
+    vs,fs = [],[]
+    for row in range(13):
+        for col in range(15):
+            cx,cy = -1.15+col*.16,-1.18+row*.16
+            for i in range(24):
+                a,b = i*2*math.pi/24,(i+1)*2*math.pi/24
+                start = len(vs)
+                for t,r in ((a,.069),(b,.069),(b,.072),(a,.072)):
+                    p = surface(cx+r*math.cos(t),cy+r*math.sin(t))
+                    p.z += .005
+                    vs.append(tuple(p))
+                fs.append(tuple(range(start,start+4)))
+    mesh('Master photo quilt scalloped stitching',vs,fs,stitch,group)
+    for x in (-.49,.49):
+        piece('large white pillow',x,.68,.78,(.86,.47,.20),cotton,r=.08)
+        piece('white pillow sham',x,.46,.80,(.80,.43,.18),cotton,r=.075)
+    # Checked upholstery helper: a single flat grid on each cushion top/front.
+    def checks(label,origin,u,v,w,h,pitch=.065):
+        origin,u,v = Vector(origin),Vector(u),Vector(v)
+        vs,fs,ids = [],[],[]
+        nx,ny = math.ceil(w/pitch),math.ceil(h/pitch)
+        for j in range(ny):
+            for i in range(nx):
+                start = len(vs)
+                vs.extend(tuple(origin+u*x+v*y) for x,y in
+                          ((-w/2+i*w/nx,-h/2+j*h/ny),
+                           (-w/2+(i+1)*w/nx,-h/2+j*h/ny),
+                           (-w/2+(i+1)*w/nx,-h/2+(j+1)*h/ny),
+                           (-w/2+i*w/nx,-h/2+(j+1)*h/ny)))
+                fs.append(tuple(range(start,start+4)))
+                ids.append(0 if i%2 and j%2 else (1 if (i+j)%2 else 2))
+        ob = mesh('Master photo '+label,vs,fs,None,group)
+        for mat in (green,pale,cotton):
+            ob.data.materials.append(mat)
+        for face,index in zip(ob.data.polygons,ids):
+            face.material_index = index
+    piece('gingham accent pillow',-.24,.28,.85,(.42,.18,.36),pale,r=.06)
+    checks('accent pillow checks',q(-.24,.183,.85),(0,-1,0),(0,0,1),.34,.28)
+    piece('ivory accent pillow',.27,.28,.85,(.43,.18,.34),cotton,r=.06)
+
+    # Matching slender one-drawer bedside tables with sculpted lamps.
+    for side in (-1,1):
+        x = side*1.36
+        piece('nightstand top',x,.78,.70,(.55,.45,.045))
+        piece('nightstand drawer box',x,.78,.59,(.50,.40,.19))
+        piece('nightstand drawer inset',x,.567,.59,(.43,.025,.13),panel)
+        piece('nightstand knob',x,.541,.59,(.025,.028,.025),ivory,r=.012)
+        for dx in (-.21,.21):
+            for y in (.62,.94):
+                turned('nightstand turned leg',q(x+dx,y,0),
+                        [(0,.019),(.06,.028),(.40,.019),(.49,.032),(.55,.026)])
+        lamp = q(x,.78,.723)
+        turned('lamp turned base',lamp,[(0,.10),(.04,.10),(.07,.065),
+                (.12,.052),(.21,.08),(.28,.052),(.40,.025)])
+        turned('tapered lamp shade',lamp,[(.36,.22),(.72,.13),
+                (.72,.124),(.363,.214)],shade,48)
+        turned('lamp shade binding',lamp,[(.357,.222),(.369,.222)],cotton,48)
+
+    # Two separate gingham footstools with curved cabriole-like legs.
+    for x in (-.51,.51):
+        piece('footstool frame',x,-1.48,.38,(.62,.46,.09))
+        piece('footstool gingham cushion',x,-1.48,.46,(.64,.48,.12),pale,r=.06)
+        checks('footstool checked top',q(x,-1.48,.522),(0,-1,0),(1,0,0),.55,.39)
+        for dx in (-.24,.24):
+            for dy in (-.16,.16):
+                points = [q(x+dx*1.13,-1.48+dy*1.15,.025),
+                          q(x+dx*1.25,-1.48+dy*1.25,.08),
+                          q(x+dx*.86,-1.48+dy*.86,.22),
+                          q(x+dx,-1.48+dy,.37)]
+                for a,b in zip(points,points[1:]):
+                    beam('Master photo footstool curved leg',a,b,.045,ivory,group)
+
+    # Low dresser against the west partition, south of the French doors.
+    dresser = Vector(pt((992,682),fz))
+    def dq(x,y,z):
+        return dresser+Vector((-y,x,z))
+    soft('dresser body',dq(0,0,.48),(1.18,.53,.87),ivory,math.pi/2)
+    soft('dresser top',dq(0,0,.94),(1.24,.58,.045),ivory,math.pi/2)
+    for row in range(3):
+        z = .25+row*.245
+        for side in (-1,1):
+            soft('dresser drawer',dq(side*.285,-.282,z),(.55,.035,.22),panel,math.pi/2)
+            soft('dresser knob',dq(side*.285,-.311,z),(.025,.03,.025),ivory,r=.012)
+
+    # Flat-topped paneled armoire at the south-east corner, beside bath route.
+    cabinet = Vector(pt((1217,720),fz))
+    def aq(x,y,z):
+        return cabinet+Vector((x,y,z))
+    soft('armoire body',aq(0,0,1.00),(1.0,.55,1.91))
+    soft('armoire crown',aq(0,0,1.99),(1.10,.62,.075))
+    for x in (-.245,.245):
+        soft('armoire door',aq(x,.293,1.24),(.475,.035,1.30))
+        soft('armoire inset panel',aq(x,.317,1.24),(.36,.012,1.14),panel)
+        soft('armoire door knob',aq(x*.22,.341,1.18),(.025,.03,.025),ivory,r=.012)
+        soft('armoire lower drawer',aq(x,.293,.40),(.475,.035,.26),panel)
+        soft('armoire drawer knob',aq(x,.324,.40),(.025,.03,.025),ivory,r=.012)
+
+    # Open metal TV/utility rack, set against west wall below the angled door.
+    rack = Vector(pt((991,579),fz))
+    def rq(x,y,z):
+        return rack+Vector((-y,x,z))
+    for x in (-.43,.43):
+        for y in (-.17,.17):
+            beam('Master photo TV rack upright',rq(x,y,0),rq(x,y,1.82),.018,iron,group)
+    for z in (.12,.49,.92,1.37):
+        soft('TV rack shelf',rq(0,0,z),(.89,.40,.023),brass,math.pi/2)
+    for x in (-.43,.43):
+        for z in (.25,.65,1.05):
+            beam('Master photo rack diagonal scroll',rq(x,.17,z),rq(x,-.17,z+.21),.012,iron,group)
+    soft('TV housing',rq(0,0,1.62),(.92,.075,.54),dark,math.pi/2)
+    screen = material('Master TV screen',(.009,.019,.025),.18)
+    soft('TV screen',rq(0,-.043,1.62),(.87,.008,.49),screen,math.pi/2,r=.003)
+    soft('TV stand foot',rq(0,0,1.405),(.34,.24,.035),dark,math.pi/2)
+    soft('rack media receiver',rq(0,0,.96),(.32,.23,.07),dark,math.pi/2)
+    turned('rolled blue mat',rq(0,0,.56),[(0,.10),(.30,.10)],blue)
+
+    # Window-corner upholstered chair, facing into the room.
+    chair = Vector(pt((1197,477),fz))
+    soft('sitting chair seat',chair+Vector((0,0,.46)),(.69,.68,.15),cotton,r=.075)
+    soft('sitting chair back',chair+Vector((0,.27,.77)),(.69,.16,.62),cotton,r=.07)
+    for x in (-.31,.31):
+        soft('sitting chair rolled arm',chair+Vector((x,0,.65)),(.15,.65,.18),cotton,r=.065)
+        for y in (-.25,.25):
+            beam('Master photo sitting chair leg',chair+Vector((x,y,0)),
+                 chair+Vector((x,y,.40)),.04,ivory,group)
+    soft('chair gingham pillow',chair+Vector((0,.15,.78)),(.43,.13,.37),pale,r=.045)
+    checks('chair pillow checks',chair+Vector((0,.078,.78)),(1,0,0),(0,0,1),.35,.29)
+
+    # Six small botanical prints mounted on the wall above the headboard.
+    wall_x = 1257-.22/(2*SCALE)
+    for row in range(2):
+        for col in range(3):
+            x = (col-1)*.39
+            z = 1.95+row*.42
+            center = Vector(pt((wall_x,612+x/SCALE),fz+z))
+            soft('botanical picture frame',center+Vector((-.015,0,0)),(.03,.29,.34))
+            soft('botanical picture paper',center+Vector((-.033,0,0)),(.006,.255,.305),cotton,r=.002)
+            beam('Master photo botanical stem',center+Vector((-.038,0,-.11)),
+                 center+Vector((-.038,0,.06)),.005,green,group)
+            for i in range(5):
+                t = i*2*math.pi/5
+                soft('botanical flower petal',center+Vector((-.04,.031*math.cos(t),.065+.031*math.sin(t))),
+                     (.004,.035,.04),flower[(col+row)%len(flower)],r=.014)
+
+    fan = Vector(pt((1137,610),0))
+    turned('ceiling fan canopy',fan,[(3.08,.075),(3.17,.075)])
+    beam('Master photo fan downrod',fan+Vector((0,0,2.88)),fan+Vector((0,0,3.12)),.033,ivory,group)
+    turned('ceiling fan motor',fan,[(2.79,.10),(2.82,.14),(2.91,.14),(2.94,.08)])
+    for i in range(5):
+        t = i*2*math.pi/5
+        soft('ceiling fan blade',fan+Vector((.38*math.cos(t),.38*math.sin(t),2.87)),
+             (.56,.14,.022),ivory,t,r=.02)
+    turned('ceiling fan light',fan,[(2.65,.065),(2.69,.09),(2.78,.06)],ceramic)
+    # Leave all doors, window openings, flooring and architecture unchanged.
+    assert 612+1.64/SCALE < 704  # Bedside table clear of bathroom approach.
+    assert 1217-.55/SCALE > 1085  # Armoire east of the bath entrance.
+    assert 720+.31/SCALE < 740  # Armoire stays inside bedroom.
+    root['master_furniture_reference'] = (
+        'Two user master-suite photos: curved ivory king bed, white quilt/skirt, '
+        'green gingham pillows and twin footstools, bedside tables and lamps, '
+        'dresser, paneled flat-top armoire, metal TV rack, sitting chair, '
+        'six botanical prints and white fan; placement and dimensions estimated'
+    )
+
+
 def main():
     """Manual Blender entry point; independent of house.py and its globals."""
     import bpy
@@ -811,7 +1076,10 @@ def main():
     build_bedroom_2_furniture(material=material,box=box,mesh=mesh,
                               beam=beam,pt=pt,root=root,SCALE=scale,
                               fz=floor_z,ceramic=ceramic)
-    print('Family-room and both bedroom furnishings rebuilt; house geometry unchanged.')
+    build_master_furniture(material=material,box=box,mesh=mesh,
+                           beam=beam,pt=pt,root=root,SCALE=scale,
+                           fz=floor_z,dark=dark,ceramic=ceramic)
+    print('Family-room and all three bedrooms rebuilt; house geometry unchanged.')
 
 
 if __name__ == '__main__':
