@@ -283,8 +283,9 @@ difference(terrain,prism('Temporary house deck exclusion',[xy(p) for p in site_e
 
 # Side-entry garage: double opening at plan (160,933), single at (186,1155).
 # One continuous approach curves in from the front-left street edge.
-drive = [(-19.4,y0),(-13.1,y0)]
-drive += bezier((-13.1,y0),(-12.6,-11),(-11.0,-8.2),(-10.5,-6.4))[1:]
+# Straighten the marked approach edge and fill its tapered concrete wedge.
+drive = [(-19.4,y0),(-10.5,y0)]
+drive += bezier((-10.5,y0),(-10.5,-11),(-10.5,-8.2),(-10.5,-6.4))[1:]
 drive += bezier((-10.5,-6.4),(-10.0,-5.4),(-8.6,-4.9),(-8.7,-3.55))[1:]
 drive += [(-10.15,-3.55),(-10.15,.20),(-10.65,.20),(-10.65,5.02),(-13.20,5.02)]
 drive += bezier((-13.20,5.02),(-16.2,5.3),(-18.35,3.7),(-18.5,.3))[1:]
@@ -297,7 +298,7 @@ for label,center,width,x in [('Double',xy((160,933)),4.20,xy((160,933))[0]),
     prism(label+' garage threshold apron',[(x-.22,yy-width/2),(x-.105,yy-width/2),
           (x-.105,yy+width/2),(x-.22,yy+width/2)],-.10,PAVING_Z,concrete)
 for i,(a,b) in enumerate([
-    ((-18.20,-11.1),(-12.75,-11.1)),((-18.02,-7.5),(-11.30,-7.5)),
+    ((-18.20,-11.1),(-10.5,-11.1)),((-18.02,-7.5),(-10.5,-7.5)),
     ((-18.38,-3.8),(-10.0,-3.8)),((-18.47,.0),(-10.16,.0)),
     ((-18.0,3.4),(-10.66,3.4)),((-14.65,-3.8),(-14.65,4.9))]):
     seam('Driveway control joint %02d'%i,a,b)
@@ -671,6 +672,8 @@ def shape_front_planting():
     for ob in groups['Trees'].objects:
         if ob.name.startswith(PREFIX+'_Front west shade oak'):
             ob.location.z += planting_rise(*FRONT_LEFT_TREE_POSITION)
+    # Front-left oak base kept clear of shrubs, matching the front-right oak.
+    # Retain this disabled block's RNG draws so other planting stays unchanged.
     # Understory shrubbery on this specific island, as shown in the photo.
     # Each complete plant is seated at its own ground height, not distorted.
     if MAKE_SMALL_PLANTS:
@@ -683,6 +686,14 @@ def shape_front_planting():
             shrub('Raised street-end island shrub %02d'%i,x,y,.58,.95)
             for ob in set(groups['Shrubs'].objects)-before:
                 ob.location.z += planting_rise(x,y)
+    # Remove only the five shrubs at the front-left oak's base.
+    # Generating then removing preserves random variation elsewhere.
+    for ob in list(groups['Shrubs'].objects):
+        if ob.name.startswith(PREFIX+'_Raised street-end island shrub '):
+            data = ob.data
+            bpy.data.objects.remove(ob,do_unlink=True)
+            if data is not None and data.users == 0:
+                bpy.data.meshes.remove(data)
     root['Planting island rise meters'] = PLANTING_MOUND_HEIGHT
     root['Driveway grade'] = 'Flat; raised terrain confined to street-end tree/shrub island'
 
@@ -1534,7 +1545,7 @@ def build_neighborhood_roads():
         split.append(a)
         cuts = []
         if abs(b.x-a.x)>1e-8:
-            for x in (-19.4,-13.1):
+            for x in (-19.4,-10.5):
                 t = (x-a.x)/(b.x-a.x)
                 if 1e-6<t<1-1e-6:
                     p = a.lerp(b,t)
@@ -1569,7 +1580,7 @@ def build_neighborhood_roads():
 
     def driveway_gap(a,b):
         mid = (a+b)/2
-        return -19.40001 < mid.x < -13.09999 and mid.y > -16
+        return -19.40001 < mid.x < -10.49999 and mid.y > -16
 
     def nearest_road_side(p):
         best = None
@@ -1610,7 +1621,7 @@ def build_neighborhood_roads():
 
     # Keep the original driveway plane. Only its short curb-depth transition
     # slopes down to the asphalt; there is no bump or mound in the driveway.
-    a,b = -19.4,-13.1
+    a,b = -19.4,-10.5
     inner_y,outer_y = junction.y+half,SITE_BOUNDS[2]
     apron_verts = [(a,inner_y,-.25),(b,inner_y,-.25),(b,outer_y,-.25),(a,outer_y,-.25),
                    (a,inner_y,road_z),(b,inner_y,road_z),(b,outer_y,PAVING_Z),(a,outer_y,PAVING_Z)]
