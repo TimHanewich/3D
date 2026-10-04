@@ -1587,15 +1587,16 @@ def build_den_furniture(*, material, box, mesh, beam, pt, root,
         round_part('chair caster',end-Vector((0,0,.045)),.04,.04,.06,dark)
 
     # Cream bowed computer console along the west wall, south of entry.
-    console = Vector(pt((853,946),fz))
+    # Shift north (left when facing this wall) clear of bath y=954..998.
+    console = Vector(pt((853,909),fz))
     a = math.pi/2
     def wq(u,v,z):
         return console+Vector((-v,u,z))
-    round_part('bowed cream console top',wq(0,0,.76),.80,.28,.045,ivory,a)
-    for u in (-.69,.69):
+    round_part('bowed cream console top',wq(0,0,.76),.70,.28,.045,ivory,a)
+    for u in (-.59,.59):
         for v in (-.17,.17):
             beam('Den photo cream console tapered leg',wq(u,v,0),wq(u,v,.72),.035,ivory,group)
-    soft('cream console apron',wq(0,-.18,.65),(1.45,.035,.16),ivory,a)
+    soft('cream console apron',wq(0,-.18,.65),(1.25,.035,.16),ivory,a)
 
     def monitor(label,p,angle,width=.55):
         p = Vector(p)
@@ -1627,7 +1628,7 @@ def build_den_furniture(*, material, box, mesh, beam, pt, root,
     printer('console inkjet',wq(-.49,0,.79),a)
 
     # Second compact workstation between the console and entrance.
-    workstation = Vector(pt((855,876),fz))
+    workstation = Vector(pt((855,850),fz))
     def sq(u,v,z):
         return workstation+Vector((-v,u,z))
     soft('second workstation oak top',sq(0,0,.74),(.80,.47,.035),oak,a)
@@ -1705,7 +1706,9 @@ def build_den_furniture(*, material, box, mesh, beam, pt, root,
     round_part('fan frosted light',fan+Vector((0,0,2.73)),.08,.08,.12,ceramic)
     assert 896+.72/SCALE < 954  # Desk stops before bath doorway.
     assert 1006+.38/SCALE < 1032-.115/(2*SCALE)
-    assert 946+.80/SCALE < 1020
+    assert 909+.70/SCALE < 954-3  # Console stops before bathroom casing.
+    assert 850+.40/SCALE < 909-.70/SCALE  # Stations do not overlap.
+    assert 850-.40/SCALE > 827  # Workstation clear of closet front.
     # Swap east/west furniture across the study centerline (x=836..1032).
     # Reflect complete assemblies, including equipment and lamp, without
     # moving any house geometry or reversing the north/south arrangement.
