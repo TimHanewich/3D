@@ -808,7 +808,13 @@ def street_stop_sign():
     text.materials.append(white)
     # Slim street-name blade above, as visible in the reference. No invented
     # second street name; lettering is on both sides of this one blade.
-    blade = box('Street sign road-name blade',q(0,-.07,2.98),(.023,1.10,.16),postmat)
+    # Mount the name blade in front of the pole, not through its center.
+    # Pole front is depth=-.033; blade rear is -.0165, leaving clearance.
+    blade_depth = -.005
+    blade = box('Street sign road-name blade',q(0,blade_depth,2.98),(.023,1.10,.16),postmat)
+    for u in (-.065,.065):
+        member('road-name mounting spacer',(u,-.07,2.98),
+               (u,blade_depth-.0115,2.98),.009,metal)
     for front in (True,False):
         label = bpy.data.curves.new(PREFIX+'_Street name text',type='FONT')
         label.body = 'DEER CREEK BLVD'
@@ -818,7 +824,7 @@ def street_stop_sign():
         label.extrude = .0003
         obj = bpy.data.objects.new(PREFIX+'_Street name lettering',label)
         groups['Details'].objects.link(obj)
-        obj.location = q(0,-.055 if front else -.085,2.98)
+        obj.location = q(0,blade_depth+.014 if front else blade_depth-.014,2.98)
         obj.rotation_euler = (math.pi/2,0,math.pi/2 if front else -math.pi/2)
         label.materials.append(white)
     root['Street sign reference'] = 'Estimated verge location; decorative model, not traffic engineering'
