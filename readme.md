@@ -11,3 +11,6 @@ Untested:
 - Export as a `.glb` with Draco compression on
 
 ### ThreeJS Side
+
+## Misc. Tips
+- To run local server via python: `python -m http.server 8000 --directory "C:\Users\timh\Downloads\tah\3D\docs"`
