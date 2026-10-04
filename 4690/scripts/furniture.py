@@ -1193,6 +1193,211 @@ def build_living_furniture(*, material, box, mesh, beam, pt, root,
     )
 
 
+def build_dining_furniture(*, material, box, mesh, beam, pt, root,
+                          SCALE, fz, ceramic):
+    """Entry-left dining room; furniture and decorative photo estimates."""
+    group = 'Interior furniture'
+    wood = material('Dining polished walnut',(.22,.10,.038),.28,.001)
+    panel = material('Dining walnut raised panels',(.30,.15,.055),.38)
+    ivory = material('Dining ivory textile',(.87,.84,.73),.95)
+    yellow = material('Dining yellow checks',(.78,.65,.28),.95)
+    pale = material('Dining pale yellow checks',(.87,.79,.52),.95)
+    blue = material('Dining floral navy',(.025,.12,.24),.94)
+    leaf = material('Dining floral blue',(.16,.34,.43),.94)
+    brass = material('Dining chandelier brass',(.49,.35,.12),.24)
+    brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .8
+    shade = material('Dining chandelier ivory shades',(.96,.89,.70),.88)
+    glass = material('Dining cabinet clear glass',(.92,.96,.94),.08)
+    glass.node_tree.nodes.get('Principled BSDF').inputs['Transmission Weight'].default_value = 1
+    mirror = material('Dining silver mirror',(.83,.86,.85),.025)
+    mirror.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = 1
+
+    def soft(label,p,size,mat=wood,angle=0,r=.006):
+        ob = box('Dining photo '+label,p,size,mat,group,angle)
+        mod = ob.modifiers.new('Furniture edge softness','BEVEL')
+        mod.width = r
+        mod.segments = 3
+        return ob
+
+    def oval(label,center,rx,ry,z0,z1,mat):
+        center = Vector(center)
+        n = 64
+        vs = [tuple(center+Vector((rx*math.cos(i*2*math.pi/n),
+                                   ry*math.sin(i*2*math.pi/n),z)))
+              for z in (z0,z1) for i in range(n)]
+        fs = [tuple(reversed(range(n))),tuple(range(n,2*n))]
+        fs += [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+        return mesh('Dining photo '+label,vs,fs,mat,group)
+
+    center = Vector(pt((619,893),fz))
+    def q(x,y,z):
+        return center+Vector((x,y,z))
+    # Oval tabletop, long axis toward the front arched window.
+    oval('oval walnut tabletop',center,.53,.98,.755,.80,wood)
+    oval('table apron',center,.48,.91,.64,.755,panel)
+    for x in (-.35,.35):
+        for y in (-.68,.68):
+            points = [q(x*1.13,y*1.10,.02),q(x*1.20,y*1.05,.10),
+                      q(x*.86,y*.95,.37),q(x,y,.70)]
+            for a,b in zip(points,points[1:]):
+                beam('Dining photo table cabriole leg',a,b,.065,wood,group)
+            soft('table carved knee',q(x,y,.64),(.11,.11,.17),panel,r=.025)
+
+    def chair(x,y,angle,arms=False):
+        base = q(x,y,0)
+        def cq(u,v,z):
+            return base+Vector((u*math.cos(angle)-v*math.sin(angle),
+                                u*math.sin(angle)+v*math.cos(angle),z))
+        def part(label,u,v,z,size,mat=wood,r=.006):
+            return soft('chair '+label,cq(u,v,z),size,mat,angle,r)
+        part('seat frame',0,0,.43,(.48,.47,.09))
+        part('padded seat',0,0,.49,(.45,.43,.09),ivory,r=.03)
+        # Yellow-and-white gingham cushion top, batched per chair.
+        vs,fs,ids = [],[],[]
+        for j in range(7):
+            for i in range(8):
+                start = len(vs)
+                vs.extend(tuple(cq(-.21+a*.42/8,-.20+b*.40/7,.538))
+                          for a,b in ((i,j),(i+1,j),(i+1,j+1),(i,j+1)))
+                fs.append(tuple(range(start,start+4)))
+                ids.append(0 if i%2 and j%2 else (1 if (i+j)%2 else 2))
+        ob = mesh('Dining photo chair checked upholstery',vs,fs,None,group)
+        for mat in (yellow,pale,ivory):
+            ob.data.materials.append(mat)
+        for face,index in zip(ob.data.polygons,ids):
+            face.material_index = index
+        for u in (-.19,.19):
+            for v in (-.18,.18):
+                beam('Dining photo chair tapered leg',cq(u*1.12,v*1.10,0),
+                     cq(u,v,.44),.037,wood,group)
+            # Open shaped back frame, not a solid rectangular back.
+            path = [(u,.18,.43),(u*1.18,.22,.78),(u*1.15,.23,1.09),
+                    (u*.75,.23,1.17),(0,.23,1.18)]
+            for a,b in zip(path,path[1:]):
+                beam('Dining photo chair curved back rail',cq(*a),cq(*b),.035,wood,group)
+        # Vase-shaped central splat extruded in the chair's local frame.
+        profile = [(-.04,.50),(-.075,.65),(-.042,.80),(-.067,.98),
+                   (-.045,1.13),(.045,1.13),(.067,.98),(.042,.80),
+                   (.075,.65),(.04,.50)]
+        n = len(profile)
+        vs = [tuple(cq(u,v,z)) for v in (.205,.235) for u,z in profile]
+        fs = [tuple(reversed(range(n))),tuple(range(n,2*n))]
+        fs += [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+        mesh('Dining photo chair carved vase splat',vs,fs,panel,group)
+        if arms:
+            for u in (-.25,.25):
+                beam('Dining photo captain chair arm',cq(u,-.15,.69),cq(u,.22,.75),.038,wood,group)
+                beam('Dining photo captain arm support',cq(u,-.12,.47),cq(u,-.12,.69),.026,wood,group)
+    for x,angle in ((-.80,math.pi/2),(.80,-math.pi/2)):
+        for y in (-.42,.42):
+            chair(x,y,angle)
+    chair(0,1.22,0)
+    chair(0,-1.22,math.pi,True)
+
+    # Blue-bordered rug and narrow floral runner share batched floral motifs.
+    rug = q(0,0,.007)
+    soft('rug navy border',rug,(2.65,3.08,.010),blue,r=.004)
+    soft('rug ivory field',rug+Vector((0,0,.006)),(2.48,2.91,.005),ivory,r=.002)
+    soft('floral table runner',q(0,0,.806),(.36,1.95,.009),ivory,r=.002)
+    def floral_field(label,w,d,z,columns,rows):
+        vs,fs,ids = [],[],[]
+        def polygon(points,index):
+            start = len(vs)
+            vs.extend(tuple(q(x,y,z)) for x,y in points)
+            fs.append(tuple(range(start,start+len(points))))
+            ids.append(index)
+        for row in range(rows):
+            for col in range(columns):
+                x = -w/2+(col+.5)*w/columns
+                y = -d/2+(row+.5)*d/rows
+                radius = min(w/columns,d/rows)*.19
+                for k in range(7):
+                    t = k*2*math.pi/7
+                    cx,cy = x+radius*.6*math.cos(t),y+radius*.6*math.sin(t)
+                    polygon([(cx+radius*.65*math.cos(a*2*math.pi/12),
+                              cy+radius*.45*math.sin(a*2*math.pi/12))
+                             for a in range(12)],0)
+                for side in (-1,1):
+                    polygon([(x,y),(x+side*radius*2,y+radius*.5),
+                             (x+side*radius*2.6,y),(x+side*radius*1.8,y-radius*.5)],1)
+        ob = mesh('Dining photo '+label,vs,fs,None,group)
+        for mat in (blue,leaf):
+            ob.data.materials.append(mat)
+        for face,index in zip(ob.data.polygons,ids):
+            face.material_index = index
+    floral_field('rug blue botanical clusters',2.40,2.83,.020,5,7)
+    floral_field('runner blue botanical print',.33,1.88,.813,2,12)
+
+    # China cabinet on the opposite/east side near the window end.
+    # Rotate the entire local assembly so its doors face west into the room.
+    cabinet = Vector(pt((689,947),fz))
+    def cq(u,v,z):
+        return cabinet+Vector((v,-u,z))
+    angle = -math.pi/2
+    for z,w,d,h in ((.08,.86,.47,.12),(.82,.90,.49,.055),
+                    (2.08,.91,.50,.06),(2.15,.98,.55,.07)):
+        soft('china cabinet molding',cq(0,0,z),(w,d,h),wood,angle)
+    soft('china lower cabinet',cq(0,0,.43),(.82,.43,.68),wood,angle)
+    for u in (-.20,.20):
+        soft('china lower paneled door',cq(u,-.23,.43),(.38,.03,.59),panel,angle)
+        soft('china cabinet knob',cq(u*.25,-.255,.48),(.025,.03,.025),brass,r=.01)
+    soft('china cabinet upper backing',cq(0,.20,1.46),(.82,.025,1.18),panel,angle)
+    for u in (-.40,.40):
+        soft('china upper side',cq(u,0,1.46),(.035,.43,1.18),wood,angle)
+    for z in (.88,1.23,1.62,2.02):
+        soft('china display shelf',cq(0,0,z),(.79,.42,.022),panel,angle)
+    soft('china glass door',cq(0,-.215,1.46),(.73,.010,1.15),glass,angle)
+    for u in (-.38,.38):
+        beam('Dining photo china door stile',cq(u,-.24,.88),cq(u,-.24,2.04),.035,wood,group)
+    for z in (.88,2.04):
+        beam('Dining photo china door rail',cq(-.38,-.24,z),cq(.38,-.24,z),.035,wood,group)
+    for u in (-.22,0,.22):
+        for z in (.91,1.26,1.65):
+            oval('display porcelain bowl',cq(u,0,0),.065,.065,z,z+.035,ceramic)
+
+    # Photo-inspired framed mirror on the west wall, clear of cabinet.
+    mirror_center = Vector(pt((524+.115/(2*SCALE)+1,857),1.75))
+    soft('ivory mirror frame',mirror_center,(.035,1.30,.72),ivory)
+    soft('mirror reflective inset',mirror_center+Vector((.022,0,0)),(.008,1.20,.62),mirror,r=.002)
+
+    # Five-arm brass chandelier over the table; shades, no scene lights.
+    lamp = q(0,0,0)
+    beam('Dining photo chandelier chain',lamp+Vector((0,0,2.38)),
+         lamp+Vector((0,0,3.10-fz)),.013,brass,group)
+    oval('chandelier canopy',lamp,.07,.07,3.10-fz,3.17-fz,brass)
+    oval('chandelier central body',lamp,.07,.07,2.12,2.38,brass)
+    for i in range(5):
+        t = i*2*math.pi/5
+        direction = Vector((math.cos(t),math.sin(t),0))
+        path = [lamp+Vector((0,0,2.21)),lamp+direction*.20+Vector((0,0,2.06)),
+                lamp+direction*.38+Vector((0,0,2.12)),lamp+direction*.40+Vector((0,0,2.29))]
+        for a,b in zip(path,path[1:]):
+            beam('Dining photo chandelier curved arm',a,b,.018,brass,group)
+        base = lamp+direction*.40
+        oval('chandelier candle cup',base,.05,.05,2.27,2.29,brass)
+        oval('chandelier ivory candle',base,.023,.023,2.29,2.43,ceramic)
+        # Hollow tapered lampshade.
+        n = 32
+        vs,fs = [],[]
+        for z,r in ((2.37,.095),(2.58,.061),(2.58,.056),(2.37,.090)):
+            vs.extend(tuple(base+Vector((r*math.cos(j*2*math.pi/n),
+                                         r*math.sin(j*2*math.pi/n),z))) for j in range(n))
+        for row in range(3):
+            for j in range(n):
+                a,b = row*n+j,row*n+(j+1)%n
+                fs.append((a,b,b+n,a+n))
+        mesh('Dining photo chandelier tapered shade',vs,fs,shade,group)
+    assert 619-1.34/SCALE > 524+.115/(2*SCALE)
+    assert 893+1.54/SCALE < 990
+    assert 893-1.54/SCALE > 788
+    root['dining_furniture_reference'] = (
+        'User dining photo: oval walnut table, six vase-splat chairs with '
+        'yellow gingham seats, china cabinet, blue botanical rug/runner, '
+        'framed mirror and five-arm brass chandelier; estimated dimensions; '
+        'architecture, openings and other rooms unchanged'
+    )
+
+
 def main():
     """Manual Blender entry point; independent of house.py and its globals."""
     import bpy
@@ -1299,7 +1504,10 @@ def main():
     build_living_furniture(material=material,box=box,mesh=mesh,
                           beam=beam,pt=pt,root=root,SCALE=scale,
                           fz=floor_z,dark=dark,ceramic=ceramic)
-    print('Family room, living room and all three bedrooms rebuilt; house geometry unchanged.')
+    build_dining_furniture(material=material,box=box,mesh=mesh,
+                          beam=beam,pt=pt,root=root,SCALE=scale,
+                          fz=floor_z,ceramic=ceramic)
+    print('Family room, living room, dining room and all three bedrooms rebuilt; house geometry unchanged.')
 
 
 if __name__ == '__main__':
