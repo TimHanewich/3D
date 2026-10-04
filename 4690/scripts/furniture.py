@@ -1785,14 +1785,7 @@ def main():
         shader.inputs['Base Color'].default_value = (*color,1)
         shader.inputs['Roughness'].default_value = roughness
         m.node_tree.links.new(shader.outputs['BSDF'],output.inputs['Surface'])
-        if noise:
-            tex = nodes.new('ShaderNodeTexNoise')
-            tex.inputs['Scale'].default_value = 95
-            bump = nodes.new('ShaderNodeBump')
-            bump.inputs['Strength'].default_value = .28
-            bump.inputs['Distance'].default_value = noise
-            m.node_tree.links.new(tex.outputs['Fac'],bump.inputs['Height'])
-            m.node_tree.links.new(bump.outputs['Normal'],shader.inputs['Normal'])
+        # GLB-safe solid material; noise retained only for caller compatibility.
         return m
 
     def mesh(name,verts,faces,mat,group='Interior furniture'):

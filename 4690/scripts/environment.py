@@ -110,25 +110,6 @@ def material(name, low, high=None, scale=1, bump=0, roughness=.8):
     mat.diffuse_color = (*color, 1)
     shader.inputs['Base Color'].default_value = (*color, 1)
     return mat
-    if high or bump:
-        coord = nodes.new('ShaderNodeTexCoord')
-        tex = nodes.new('ShaderNodeTexNoise')
-        tex.inputs['Scale'].default_value = scale
-        tex.inputs['Detail'].default_value = 3
-        links.new(coord.outputs['Object'], tex.inputs['Vector'])
-        if high:
-            ramp = nodes.new('ShaderNodeValToRGB')
-            ramp.color_ramp.elements[0].color = (*low, 1)
-            ramp.color_ramp.elements[1].color = (*high, 1)
-            links.new(tex.outputs['Fac'], ramp.inputs['Fac'])
-            links.new(ramp.outputs['Color'], shader.inputs['Base Color'])
-        if bump:
-            normal = nodes.new('ShaderNodeBump')
-            normal.inputs['Strength'].default_value = .28
-            normal.inputs['Distance'].default_value = bump
-            links.new(tex.outputs['Fac'], normal.inputs['Height'])
-            links.new(normal.outputs['Normal'], shader.inputs['Normal'])
-    return mat
 
 
 grass = material('Living lawn', (.035,.095,.018), (.17,.29,.045), 25, .018)

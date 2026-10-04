@@ -73,14 +73,7 @@ def material(name,color,roughness=.5,noise=0):
     shader.inputs['Base Color'].default_value = (*color,1)
     shader.inputs['Roughness'].default_value = roughness
     mat.node_tree.links.new(shader.outputs['BSDF'],output.inputs['Surface'])
-    if noise:
-        tex = nodes.new('ShaderNodeTexNoise')
-        tex.inputs['Scale'].default_value = 75
-        bump = nodes.new('ShaderNodeBump')
-        bump.inputs['Strength'].default_value = .22
-        bump.inputs['Distance'].default_value = noise
-        mat.node_tree.links.new(tex.outputs['Fac'],bump.inputs['Height'])
-        mat.node_tree.links.new(bump.outputs['Normal'],shader.inputs['Normal'])
+    # GLB-safe solid material; noise retained only for caller compatibility.
     return mat
 
 
@@ -94,19 +87,8 @@ water = material('Pool water',(.80,.96,.98),.075)
 shader = water.node_tree.nodes.get('Principled BSDF')
 shader.inputs['Transmission Weight'].default_value = 1
 shader.inputs['IOR'].default_value = 1.333
-absorption = water.node_tree.nodes.new('ShaderNodeVolumeAbsorption')
-absorption.inputs['Color'].default_value = (.28,.78,.76,1)
-absorption.inputs['Density'].default_value = .10
-output = water.node_tree.nodes.get('Material Output')
-water.node_tree.links.new(absorption.outputs['Volume'],output.inputs['Volume'])
-ripple = water.node_tree.nodes.new('ShaderNodeTexNoise')
-ripple.inputs['Scale'].default_value = 5.5
-ripple.inputs['Detail'].default_value = 2
-bump = water.node_tree.nodes.new('ShaderNodeBump')
-bump.inputs['Strength'].default_value = .14
-bump.inputs['Distance'].default_value = .018
-water.node_tree.links.new(ripple.outputs['Fac'],bump.inputs['Height'])
-water.node_tree.links.new(bump.outputs['Normal'],shader.inputs['Normal'])
+# GLB-safe water: retain solid tint, transmission and IOR only.
+# No procedural ripples or Blender-only volume absorption.
 
 
 def mesh(name,verts,faces,mat):

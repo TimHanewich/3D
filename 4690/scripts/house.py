@@ -92,14 +92,7 @@ def material(name, color, roughness=0.6, noise=0):
     shader.inputs['Base Color'].default_value = (*color, 1)
     shader.inputs['Roughness'].default_value = roughness
     m.node_tree.links.new(shader.outputs['BSDF'], output.inputs['Surface'])
-    if noise:
-        tex = n.new('ShaderNodeTexNoise')
-        tex.inputs['Scale'].default_value = 95
-        bump = n.new('ShaderNodeBump')
-        bump.inputs['Strength'].default_value = 0.28
-        bump.inputs['Distance'].default_value = noise
-        m.node_tree.links.new(tex.outputs['Fac'], bump.inputs['Height'])
-        m.node_tree.links.new(bump.outputs['Normal'], shader.inputs['Normal'])
+    # GLB-safe solid material; noise retained only for caller compatibility.
     return m
 
 
@@ -1260,19 +1253,9 @@ def build_interior():
         hardware = material('Kitchen satin pulls', (.49,.45,.32), .24)
         hardware.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .8
 
-        nodes = granite.node_tree.nodes
-        links = granite.node_tree.links
-        noise = nodes.new('ShaderNodeTexNoise')
-        noise.inputs['Scale'].default_value = 125
-        noise.inputs['Detail'].default_value = 3
-        ramp = nodes.new('ShaderNodeValToRGB')
-        ramp.color_ramp.elements[0].position = .28
-        ramp.color_ramp.elements[0].color = (.009,.016,.012,1)
-        ramp.color_ramp.elements[1].position = .78
-        ramp.color_ramp.elements[1].color = (.21,.24,.18,1)
-        links.new(noise.outputs['Fac'], ramp.inputs['Fac'])
-        links.new(ramp.outputs['Color'],
-                  nodes.get('Principled BSDF').inputs['Base Color'])
+        # Solid midpoint of the former granite ramp for GLB export.
+        granite.diffuse_color = (.1095,.128,.096,1)
+        granite.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value = (.1095,.128,.096,1)
 
         def block(name, bounds, low, high, mat=white, group=cg):
             return rect('Kitchen '+name, bounds, low, high, mat, group)
