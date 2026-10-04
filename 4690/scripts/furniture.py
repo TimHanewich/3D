@@ -1102,8 +1102,8 @@ def build_living_furniture(*, material, box, mesh, beam, pt, root,
         soft(label+' glass top',tq(0,0,h+.014),(w+.025,d+.025,.025),glass,r=.005)
         return center
 
-    coffee = table('coffee table',(841,620),.78,1.00,.45)
-    end = table('lamp end table',(929,736),.70,.70,.62)
+    coffee = table('coffee table',(841-seating_shift/SCALE,620),.78,1.00,.45)
+    end = table('lamp end table',(929-seating_shift/SCALE,736),.70,.70,.62)
     # Basket beneath the lamp table, with batched woven-strip detail.
     basket = end+Vector((0,0,.20))
     soft('wicker basket body',basket,(.48,.48,.34),wicker,r=.025)
@@ -1150,8 +1150,11 @@ def build_living_furniture(*, material, box, mesh, beam, pt, root,
         turned('coffee pillar candle',b,[(h,.026),(h+.105,.026)],ceramic)
     soft('coffee tray',coffee+Vector((.10,-.10,.49)),(.23,.28,.025),cream)
 
-    # Slim black electronic keyboard and stand behind the north sofa end.
-    piano = Vector(pt((938,558),fz))
+    # Keyboard against the east wall, centered in the bay behind the sofa.
+    # Keys face west toward the bench; back edge leaves 2 cm wall clearance.
+    wall_face_x = 972-.115/(2*SCALE)
+    piano_plan_x = wall_face_x-(.19+.02)/SCALE
+    piano = Vector(pt((piano_plan_x,650),fz))
     soft('keyboard body',piano+Vector((0,0,.79)),(.38,1.05,.075),dark)
     for i in range(30):
         soft('keyboard ivory key',piano+Vector((-.07,-.49+i*.033,.833)),
@@ -1163,11 +1166,25 @@ def build_living_furniture(*, material, box, mesh, beam, pt, root,
         beam('Living photo keyboard X stand',piano+Vector((-.16,side*.39,.04)),
              piano+Vector((.16,-side*.39,.75)),.026,dark,group)
     soft('keyboard music rest',piano+Vector((.13,0,.99)),(.035,.53,.29),dark,r=.004)
+    # Padded bench faces east toward the keys, entirely behind the sofa.
+    bench = piano+Vector((-.58,0,0))
+    soft('keyboard bench padded seat',bench+Vector((0,0,.48)),
+         (.33,.65,.075),dark,r=.025)
+    soft('keyboard bench frame',bench+Vector((0,0,.425)),
+         (.29,.60,.04),dark)
+    for x in (-.12,.12):
+        for y in (-.25,.25):
+            beam('Living photo keyboard bench leg',bench+Vector((x,y,0)),
+                 bench+Vector((x,y,.42)),.028,dark,group)
     # Existing house.py built-in and French door framing are deliberately
     # not duplicated; photo ceiling/curtains are outside this furniture pass.
-    assert 938+.48/SCALE < 972-.115/(2*SCALE)
+    sofa_back_x = base.x+.48
+    assert bench.x-.165 > sofa_back_x+.05
+    assert bench.x+.165 < piano.x-.19
+    assert sofa_plan_x+.48/SCALE < wall_face_x
     assert 736+.365/SCALE < 788  # End table clear of entry/gallery threshold.
-    assert 841-.41/SCALE > 680+.60/SCALE  # Clear route in front of built-in.
+    assert 841-(seating_shift+.41)/SCALE > 680+.60/SCALE
+    root['living_keyboard_bay_gap_m'] = (wall_face_x-sofa_plan_x)*SCALE-.48
     root['living_furniture_reference'] = (
         'User entry-living-room photo: cream sectional with south chaise, '
         'turquoise/navy/gingham pillows, carved glass-top coffee and end '
