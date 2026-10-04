@@ -58,9 +58,14 @@
         <span><kbd>F</kbd> Fly / walk</span><span><kbd>R</kbd> Return to start</span>
         <span><kbd>Space</kbd> Fly up</span><span><kbd>C</kbd> Fly down</span>
       </div>
-      <p><label for="model-file">Attach a GLB scene</label><br><input id="model-file" type="file" accept=".glb" disabled style="margin-top: 10px; max-width: 100%;"></p>
-      <button id="start" disabled>Choose a GLB first</button>
-      <p class="note">Your file stays in this browser; it is not uploaded to a server. Use a self-contained GLB with embedded textures.</p>
+      <section aria-labelledby="scene-title" style="margin: 24px 0; padding: 18px; border: 1px solid #ffffff25; border-radius: 12px;">
+        <h2 id="scene-title" style="margin: 0 0 12px; font-size: 18px;">Select your scene</h2>
+        <select id="scene-select" disabled style="width: 100%; padding: 12px; border: 1px solid #ffffff40; border-radius: 8px; background: #122c32; color: #f4f7f5; font: inherit;">
+          <option value="">Loading available scenes…</option>
+        </select>
+      </section>
+      <button id="start" disabled>Select a scene first</button>
+      <p class="note">Scenes are loaded from this site's scene library. Pause with Esc to select a different scene.</p>
       <p class="note">Keyboard and mouse required. Free exploration: walls do not block movement. Walk mode follows terrain, floors and stairs beneath your feet; fly mode lets you explore anywhere.</p>
     </section>
   </div>
@@ -71,8 +76,8 @@
     const modeLabel = document.querySelector('#mode');
     const crosshair = document.querySelector('#crosshair');
     const errorDetails = document.querySelector('#error-details');
-    const fileInput = document.querySelector('#model-file');
-    let modelName = '(no file selected)';
+    const sceneSelect = document.querySelector('#scene-select');
+    let modelName = '(no scene selected)';
     let phase = 'loading';
     let loadStage = 'Checking the page setup';
 
@@ -319,23 +324,31 @@
         });
         for (const resource of resources) resource.dispose();
       }
-      async function loadFile(file) {
+      async function loadScene(file) {
       let gltf;
       let pendingModel = null;
       phase = 'loading';
       if (controls.isLocked) controls.unlock();
       keys.clear();
-      fileInput.disabled = true;
+      sceneSelect.disabled = true;
       start.disabled = true;
       start.textContent = 'Loading…';
       errorDetails.hidden = true;
       modelName = file.name;
       modeLabel.textContent = 'Loading ' + modelName;
       try {
-      if (!/\.glb$/i.test(file.name)) throw new Error('Please choose a .glb file.');
+      if (!/^[^/\\]+\.glb$/i.test(file.file)) throw new Error('Invalid scene library filename.');
       loadStage = 'Reading and decoding ' + modelName;
       status.textContent = loadStage + '…';
-      const data = await file.arrayBuffer();
+      loadStage = 'Downloading ' + modelName;
+      status.textContent = loadStage + '…';
+      const response = await fetch(new URL(file.file, new URL('./scenes/', location.href)));
+      if (!response.ok) {
+        const error = new Error('Scene download failed: HTTP ' + response.status + ' ' + response.statusText);
+        error.response = response;
+        throw error;
+      }
+      const data = await response.arrayBuffer();
       const header = new DataView(data);
       if (data.byteLength < 12 || header.getUint32(0, true) !== 0x46546c67) {
         throw new Error('This file is not a valid binary GLB.');
@@ -423,22 +436,35 @@
       } catch (error) {
         if (pendingModel) { scene.remove(pendingModel); disposeModel(pendingModel); }
         showError(error);
-        start.textContent = 'Choose another GLB';
+        start.textContent = 'Select another scene';
         start.disabled = true;
       } finally {
-        fileInput.disabled = false;
-        fileInput.value = '';
+        sceneSelect.disabled = false;
       }
       }
-      fileInput.addEventListener('change', () => {
-        const file = fileInput.files[0];
-        if (file) loadFile(file);
+      loadStage = 'Loading the scene library';
+      const libraryResponse = await fetch('./scenes/index.json', { cache: 'no-cache' });
+      if (!libraryResponse.ok) {
+        const error = new Error('Scene library failed: HTTP ' + libraryResponse.status);
+        error.response = libraryResponse;
+        throw error;
+      }
+      const library = await libraryResponse.json();
+      if (!Array.isArray(library) || !library.length || library.some(entry =>
+          !entry || typeof entry.name !== 'string' || typeof entry.file !== 'string' ||
+          !/^[^/\\]+\.glb$/i.test(entry.file))) {
+        throw new Error('The scene library must contain scene names and local GLB filenames.');
+      }
+      sceneSelect.replaceChildren(new Option('Choose a scene…', ''));
+      library.forEach((entry, index) => sceneSelect.add(new Option(entry.name, String(index))));
+      sceneSelect.addEventListener('change', () => {
+        if (sceneSelect.value !== '') loadScene(library[Number(sceneSelect.value)]);
       });
       phase = 'waiting';
-      fileInput.disabled = false;
-      modeLabel.textContent = 'Choose a GLB scene';
-      status.textContent = 'Attach a GLB file, then click Explore to walk through it.';
-      start.textContent = 'Choose a GLB first';
+      sceneSelect.disabled = false;
+      modeLabel.textContent = 'Select your scene';
+      status.textContent = 'Choose a scene below, then click Explore to walk through it.';
+      start.textContent = 'Select a scene first';
       camera.position.set(0, eyeHeight, 5);
 
       renderer.setAnimationLoop(() => {
