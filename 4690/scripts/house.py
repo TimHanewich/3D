@@ -1270,14 +1270,17 @@ def build_interior():
             for z in (low+.021, high-.021):
                 panel(name+' rail', origin,u,-.028,z,
                       w-.08,.026,.042,facing)
-            z = mid if drawer else high-.09
+            # Upper cabinet knobs sit near the bottom; base knobs near top.
+            z = mid if drawer else (low+.09 if low > 1.0 else high-.09)
             if drawer:
                 beam('Kitchen drawer pull',
                      q(origin,u-.055,-.065,z,facing),
                      q(origin,u+.055,-.065,z,facing),
                      .023,hardware,cg)
             else:
-                panel(name+' knob', origin,u+w*.29,-.063,z,
+                # Keep knobs on the left as viewed from the cabinet front.
+                left_sign = 1 if facing == 'east' else -1
+                panel(name+' knob', origin,u+left_sign*w*.29,-.063,z,
                       .025,.027,.025,facing,hardware)
 
         def unit(name, origin, width, facing='east', depth=.59,
@@ -1518,9 +1521,10 @@ def build_interior():
                     panel('desk display glass',upper_origin,
                           u,-.02,(low+high)/2,w-.092,.008,
                           high-low-.092,'west',shower_glass)
-                handle_u = u+(.20 if index == 0 else -.20)
+                # Upper display cabinet: knob near the bottom of the stile.
+                handle_u = u-w/2+.023
                 panel('desk display knob',upper_origin,handle_u,-.055,
-                      low+.11,.025,.028,.025,'west',hardware)
+                      low+.09,.025,.028,.025,'west',hardware)
             block('desk upper crown',(upper_front-1,left-.5,back,right+.5),
                   high,high+.055)
             block('desk soffit',(upper_front-2,left,back,right),
