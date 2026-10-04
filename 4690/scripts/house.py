@@ -488,10 +488,11 @@ french_doors('Angled family pool French doors',(659.5,490),1.75)
 french_doors('Angled master pool French doors',(1038,475),1.75)
 
 
-def garage_door(p,width):
+def garage_door(p,width,is_open=False):
     wall,u = nearest_wall(p)
     profile = [(-width/2,.01),(width/2,.01),(width/2,2.45),(-width/2,2.45)]
     difference(wall,facade_prism('Garage cutter',p,u,profile,.65,0,None))
+    leaf_before = set(root.all_objects)
     facade_prism('Garage door',p,u,profile,.065,0,trim)
     uu = Vector((*u,0)); nn = Vector((-u.y,u.x,0)); base = Vector(pt(p))
     for off in (-.13,.13):
@@ -508,8 +509,21 @@ def garage_door(p,width):
                 facade_prism('Recessed garage panel',p,u,small,.012,off,coping)
 
 
+    if is_open:
+        # Park the complete sectional leaf horizontally inside the garage.
+        # This west wall's inward normal is nn; keep all panel details attached.
+        bpy.context.view_layer.update()
+        hinge = base+Vector((0,0,2.45))
+        parked = base+nn*.18+Vector((0,0,2.70))
+        transform = (Matrix.Translation(parked) @
+                     Matrix.Rotation(math.radians(-90),4,uu) @
+                     Matrix.Translation(-hinge))
+        for ob in set(root.all_objects)-leaf_before:
+            ob.matrix_world = transform @ ob.matrix_world
+
+
 # Plan has a long double opening and a shorter single opening on the driveway side.
-garage_door((160,933),4.20)
+garage_door((160,933),4.20,is_open=True)
 garage_door((186,1155),2.40)
 
 # Low equipment-screen wall on the west side, just behind the garage doors.
