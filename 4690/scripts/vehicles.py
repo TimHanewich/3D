@@ -166,20 +166,20 @@ def build_vehicles():
             faces.append((top+1,last+(j+1)%segments,last+j))
         return mesh(name,verts,faces,mat,group,True)
 
-    # Smooth cubic width interpolation, narrowing into the rounded bow.
-    stations = [(-3.2,1.02),(-2.7,1.17),(-1.8,1.24),(0,1.25),
-                (1.1,1.17),(1.9,.95),(2.5,.64),(2.95,.27),(3.2,.018)]
+    # BOW_V2: one fair curve, not a smoothstep restarted at every station.
+    # Restarting smoothstep flattened the tangent repeatedly, causing scallops.
     def width(y):
-        for (a,wa),(b,wb) in zip(stations,stations[1:]):
-            if a <= y <= b:
-                t = (y-a)/(b-a)
-                t = t*t*(3-2*t)
-                return wa+(wb-wa)*t
-        return stations[0][1] if y < -3.2 else stations[-1][1]
+        if y < 0:
+            return 1.25-.23*(min(1.0,-y/3.2)**3)
+        return 1.25*(1-.98*min(1.0,y/3.2)**2.6)
+
     def sheer(y):
         return 1.70+.14*((y+3.2)/6.4)+.07*max(0,y/3.2)**2
+
     def keel(y):
-        return .66+.48*max(0,(y-1.35)/1.85)**1.6
+        # Sweep the forefoot upward into the stem, instead of a deep vertical
+        # knife edge at the tip. The seating well ends before this rises high.
+        return .66+1.215*max(0,min(1.0,(y-1.65)/1.55))**2.4
     # Cross section: keel, chine, upper flare, gunwale (each side).
     section = [(-1,1),(-.99,.83),(-.91,.48),(-.71,.23),
                (0,0),(.71,.23),(.91,.48),(.99,.83),(1,1)]
@@ -213,25 +213,46 @@ def build_vehicles():
             f = [(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(ys)-1)]
             mesh(label,v,f,navy,smooth=True)
         tube('Stainless rub rail',[shell_point(y,.80,side,.022) for y in ys],.016,chrome)
-        # Deck lip, open cockpit and bow seating well; inner liner drops to floor.
+        # End the well behind the nose. Its lower liner slopes inward so it
+        # cannot protrude through the narrowing V hull below the gunwale.
+        well_ys = [y for y in ys if y < 2.62]+[2.62]
         v,f = [],[]
-        for y in ys:
+        for y in well_ys:
             outer = width(y)
-            inner = max(.004,outer-.18)
-            v.extend([(side*outer,y,sheer(y)),(side*inner,y,sheer(y)+.035),
-                      (side*inner,y,1.13)])
-        for i in range(len(ys)-1):
+            inner = outer-.18
+            v.extend([(side*outer,y,sheer(y)),
+                      (side*inner,y,sheer(y)+.025),
+                      (side*outer*.60,y,
+                       1.13+.20*max(0,(y-2.0)/.62)**2)])
+        for i in range(len(well_ys)-1):
             for j in (0,1):
                 a = 3*i+j
                 f.append((a,a+1,a+4,a+3))
-        deck = mesh('Gunwale and inner liner',v,f,white,smooth=True)
+        deck = mesh('Gunwale and inward sloping liner',v,f,white,smooth=True)
         mod = deck.modifiers.new('Deck thickness','SOLIDIFY')
-        mod.thickness = .025
-        tube('Gunwale fine piping',[(side*max(.005,width(y)-.18),y,sheer(y)+.035)
-                                   for y in ys],.009,piping)
-    # Floor follows hull outline; capped behind the bow and stern upholstery.
-    floor_ys = [-2.65+5.50*i/64 for i in range(65)]
-    v = [(s*max(.005,width(y)-.19),y,1.13) for y in floor_ys for s in (-1,1)]
+        mod.thickness = .018
+        tube('Gunwale fine piping',[(side*(width(y)-.18),y,sheer(y)+.025)
+                                   for y in well_ys],.006,piping)
+    # Close the bow with a proper foredeck and well bulkhead, rather than
+    # carrying an open slot and deep liner all the way to a needle point.
+    nose_ys = [2.62]+[y for y in ys if y > 2.62]
+    v = [(side*width(y),y,sheer(y)) for y in nose_ys for side in (-1,1)]
+    ob = mesh('Solid bow foredeck',v,
+              [(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(nose_ys)-1)],
+              white,smooth=True)
+    mod = ob.modifiers.new('Foredeck thickness','SOLIDIFY')
+    mod.thickness = .018
+    w = width(2.62)-.18
+    mesh('Bow well front bulkhead',
+         [(-w,2.62,1.33),(w,2.62,1.33),
+          (w,2.62,sheer(2.62)),(-w,2.62,sheer(2.62))],
+         [(0,1,2,3)],white)
+    tube('Bow well forward trim',[(-w,2.62,sheer(2.62)+.025),
+                                 (w,2.62,sheer(2.62)+.025)],.006,piping)
+    # The walking sole sits inside the lower hull; seat bases cover its edges.
+    floor_ys = [-2.65+5.27*i/96 for i in range(97)]
+    v = [(s*width(y)*.60,y,1.13+.20*max(0,(y-2.0)/.62)**2)
+         for y in floor_ys for s in (-1,1)]
     mesh('Recessed cockpit floor',v,[(2*i,2*i+1,2*i+3,2*i+2)
                                   for i in range(len(floor_ys)-1)],carpet,'Interior')
     box('Stern engine compartment',(0,-2.57,1.37),(2.02,1.10,.47),white)
@@ -270,13 +291,69 @@ def build_vehicles():
         box('Bucket seat back',(x,-.53,1.74),(.60,.15,.58),cream,bevel=.07)
         for dx in (-.265,.265):
             box('Bucket seat arm',(x+dx,-.27,1.66),(.09,.50,.16),cream,bevel=.04)
-        bow_cushion = box('Bow side lounge',(side*.64,1.74,1.40),(.42,1.29,.17),cream,bevel=.07)
-        bow_cushion.rotation_euler.z = side*-.21
-        back = box('Bow padded backrest',(side*.86,1.62,1.65),(.14,1.43,.35),cream,bevel=.05)
-        back.rotation_euler.z = side*-.24
         box('Console base',(side*.70,.68,1.42),(.65,.57,.57),white,bevel=.12)
         box('Dashboard cap',(side*.70,.59,1.74),(.69,.64,.13),cream,bevel=.06)
-    box('Bow tip cushion',(0,2.58,1.42),(.55,.46,.16),cream,bevel=.07)
+    # Curved bow lounges are lofted along the hull, never rotated boxes.
+    # All outward faces remain at least .22 m inboard of the hull sheer.
+    def bow_loft(name,side,y0,y1,inner_fn,outer_fn,low,high,mat):
+        count = 48
+        verts,faces = [],[]
+        # Chamfered cushion section; small bevel rounds the section corners.
+        profile = [(0,.18),(.08,0),(.92,0),(1,.18),
+                   (1,.82),(.92,1),(.08,1),(0,.82)]
+        for i in range(count+1):
+            y = y0+(y1-y0)*i/count
+            inner,outer = inner_fn(y),outer_fn(y)
+            assert 0 <= inner < outer < width(y)-.17
+            for t,h in profile:
+                verts.append((side*(inner+(outer-inner)*t),y,low+(high-low)*h))
+        n = len(profile)
+        for i in range(count):
+            for j in range(n):
+                a = i*n+j
+                b = i*n+(j+1)%n
+                faces.append((a,b,b+n,a+n))
+        faces.extend([tuple(reversed(range(n))),tuple(range(count*n,(count+1)*n))])
+        ob = mesh(name,verts,faces,mat,'Interior',True)
+        bevel = ob.modifiers.new('Soft upholstered edges','BEVEL')
+        bevel.width = .012
+        bevel.segments = 3
+        return ob
+
+    for side in (-1,1):
+        # Keep a tapered central footwell between the matching lounges.
+        inner = lambda y: max(.105,width(y)-.64)
+        outer = lambda y: width(y)-.24
+        bow_loft('Curved bow seat plinth',side,1.10,2.39,
+                 inner,outer,1.12,1.35,white)
+        bow_loft('Fitted bow lounge cushion',side,1.10,2.39,
+                 inner,outer,1.35,1.49,cream)
+        bow_loft('Swept bow backrest',side,1.12,2.39,
+                 lambda y: width(y)-.35,
+                 lambda y: width(y)-.22,1.51,1.78,cream)
+        tube('Bow cushion curved piping',
+             [(side*inner(1.10+1.29*i/48),1.10+1.29*i/48,1.46)
+              for i in range(49)],.004,piping,'Interior')
+    # Forward bridging cushion and base: each end follows the taper too.
+    def bow_bridge(name,low,high,mat):
+        verts,faces = [],[]
+        count = 16
+        for i in range(count+1):
+            y = 2.40+.17*i/count
+            w = width(y)-.24
+            verts.extend([(-w,y,low),(w,y,low),(w,y,high),(-w,y,high)])
+        for i in range(count):
+            for j in range(4):
+                a,b = 4*i+j,4*i+(j+1)%4
+                faces.append((a,b,b+4,a+4))
+        faces.extend([(3,2,1,0),tuple(range(count*4,count*4+4))])
+        ob = mesh(name,verts,faces,mat,'Interior')
+        bevel = ob.modifiers.new('Rounded bow cushion edges','BEVEL')
+        bevel.width = .018
+        bevel.segments = 3
+    bow_bridge('Forward bow seat base',1.25,1.35,white)
+    bow_bridge('Forward bow joining cushion',1.35,1.49,cream)
+    root['bow_revision'] = 'V2 fair hull, raked stem, closed foredeck, fitted curved seating'
     box('Helm burl dashboard',(.69,.285,1.74),(.52,.035,.21),wood,bevel=.025)
     for x,r in ((.51,.050),(.68,.060),(.85,.043)):
         ellipsoid('Gauge bezel',(x,.257,1.77),(r,.014,r),chrome,'Interior')
