@@ -52,12 +52,6 @@
       <h1 id="title">What scene would you like to explore?</h1>
       <p id="status" role="status" aria-live="polite">Loading available scenes…</p>
       <pre id="error-details" role="alert" hidden></pre>
-      <div class="keys">
-        <span><kbd>W A S D</kbd> Move</span><span><kbd>Mouse</kbd> Look around</span>
-        <span><kbd>Shift</kbd> Move faster</span><span><kbd>Esc</kbd> Pause</span>
-        <span><kbd>F</kbd> Fly / walk</span><span><kbd>R</kbd> Return to start</span>
-        <span><kbd>Space</kbd> Fly up</span><span><kbd>C</kbd> Fly down</span>
-      </div>
       <section aria-labelledby="scene-title" style="margin: 24px 0; padding: 18px; border: 1px solid #ffffff25; border-radius: 12px;">
         <h2 id="scene-title" style="margin: 0 0 12px; font-size: 18px;">Select your scene</h2>
         <select id="scene-select" disabled style="width: 100%; padding: 12px; border: 1px solid #ffffff40; border-radius: 8px; background: #122c32; color: #f4f7f5; font: inherit;">
@@ -65,6 +59,12 @@
         </select>
         <input id="scene-upload" type="file" accept=".glb" aria-label="Choose your own GLB scene" hidden>
       </section>
+      <div class="keys">
+        <span><kbd>W A S D</kbd> Move</span><span><kbd>Mouse</kbd> Look around</span>
+        <span><kbd>Shift</kbd> Move faster</span><span><kbd>Esc</kbd> Pause</span>
+        <span><kbd>F</kbd> Fly / walk</span><span><kbd>R</kbd> Return to start</span>
+        <span><kbd>Space</kbd> Fly up</span><span><kbd>C</kbd> Fly down</span>
+      </div>
       <button id="start" disabled>Select a scene first</button>
       <p class="note">Choose a library scene or upload your own self-contained .glb file. Your file stays in your browser. Pause with Esc to select a different scene.</p>
       <p class="note">Keyboard and mouse required. Free exploration: walls do not block movement. Walk mode follows terrain, floors and stairs beneath your feet; fly mode lets you explore anywhere.</p>
