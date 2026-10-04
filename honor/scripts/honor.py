@@ -2329,14 +2329,36 @@ if BUILD_FIRST_FLOOR:
 if BUILD_SECOND_FLOOR:
     build_second_floor()
 
+# Frame-only glazing: remove actual pane objects from this house only.
+# Run after assembly so helpers can still attach metadata to their panes.
+# Keep window frames, sash grids, slider rails and shower framing intact.
+# Appliance panels and mirrors use other materials and are unaffected.
+glazing_materials = {M['glass'], M['clear_glass']}
+removed_glazing = 0
+for obj in list(COL.objects):
+    if obj.type != 'MESH':
+        continue
+    is_pane = any(mat in glazing_materials for mat in obj.data.materials)
+    # A pull attached only to the removed shower door would otherwise float.
+    is_glass_pull = obj.name == 'Interior | Upper | master shower door pull'
+    if is_pane or is_glass_pull:
+        data = obj.data
+        bpy.data.objects.remove(obj, do_unlink=True)
+        if data.users == 0:
+            bpy.data.meshes.remove(data)
+        removed_glazing += int(is_pane)
+COL['glazing_finish'] = 'Frame-only openings; no window, slider or shower glass panes'
+COL['glazing_opacity'] = 0.0
+COL['removed_glazing_meshes'] = removed_glazing
+print('Frame-only glazing: removed %d pane objects.' % removed_glazing)
+
 # Selection, cameras, lighting, world and units are unchanged.
 # Standard/sRGB color management is configured above.
 bpy.context.view_layer.update()
 print('Honor FH-1 house created: %d mesh objects in %s.' % (len(COL.objects), COLLECTION_NAME))
 print('Front is -Y. Unseen elevations and roof dimensions are approximations.')
-print('Glazing: separate transparent panes, opacity %.2f; window switches: ground=%s, upper=%s.' %
-      (GLASS_OPACITY, FIRST_FLOOR_CLEAR_GLASS, SECOND_FLOOR_CLEAR_GLASS))
-print('GLB: export full materials and keep glass separate; inspect transparency in Three.js.')
+print('Glazing: empty openings with frames and window grids retained; no glass panes.')
+print('GLB: re-export the rebuilt house to apply frame-only glazing.')
 if BUILD_FIRST_FLOOR:
     print('First-floor interior added; mirrored with the right-hand garage: %s.' % RIGHT_HAND_GARAGE)
     print('Includes rear garage bay, service/pantry rooms, enclosed den, foyer, powder, kitchen, cafe and great room.')
