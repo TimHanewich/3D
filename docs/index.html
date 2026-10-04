@@ -89,7 +89,7 @@
         <span><kbd>Space</kbd> Fly up</span><span><kbd>C</kbd> Fly down</span>
       </div>
       <button id="start" disabled>Select a scene first</button>
-      <p class="note">Choose a library scene or upload your own self-contained .glb file. Your file stays in your browser. Pause with Esc to select a different scene.</p>
+      <p class="note">Choose a library scene or upload your own self-contained .glb file. Your file stays in your browser. Pause with Esc to adjust controls. Reload without a scene parameter to choose a different scene.</p>
       <p class="note">Keyboard and mouse required. Free exploration: walls do not block movement. Walk mode follows terrain, floors and stairs beneath your feet; fly mode lets you explore anywhere.</p>
     </section>
   </div>
@@ -105,7 +105,13 @@
     const scenePicker = sceneSelect.closest('section');
     const menuTitle = document.querySelector('#title');
     const requestedScene = new URLSearchParams(location.search).get('scene');
-    if (requestedScene) {
+    let sceneChosen = false;
+    function updateSceneMenu() {
+      scenePicker.hidden = requestedScene !== null || sceneChosen;
+      menuTitle.textContent = scenePicker.hidden ? 'Scene controls' : 'What scene would you like to explore?';
+    }
+    updateSceneMenu();
+    if (requestedScene !== null) {
       scenePicker.hidden = true;
       menuTitle.textContent = 'Loading your scene…';
     }
@@ -132,8 +138,7 @@
       }
       if (error == null) details.push('No error details were provided by the browser.');
       details.push('If the browser only reports a network error (such as "Failed to fetch"), an HTTP status or server message may not be available to this page. Check the browser Console and Network tabs for additional details, including possible CORS blocking.');
-      scenePicker.hidden = false;
-      menuTitle.textContent = 'What scene would you like to explore?';
+      updateSceneMenu();
       phase = 'error';
       overlay.hidden = false;
       crosshair.hidden = true;
@@ -280,8 +285,7 @@
         overlay.hidden = false;
         crosshair.hidden = true;
         if (phase === 'ready') {
-          scenePicker.hidden = false;
-          menuTitle.textContent = 'What scene would you like to explore?';
+          updateSceneMenu();
           status.textContent = 'Paused. Ready for another look around?';
           start.textContent = 'Continue exploring';
         }
@@ -505,6 +509,8 @@
       sun.position.copy(center).add(new THREE.Vector3(-30, 60, 35));
       scene.add(sun.target);
       reset();
+      sceneChosen = true;
+      updateSceneMenu();
       phase = 'ready';
       status.textContent = 'The scene is ready. Click below, then use WASD and your mouse to explore.';
       start.textContent = 'Explore the scene';
@@ -517,8 +523,8 @@
       } catch (error) {
         if (pendingModel) { scene.remove(pendingModel); disposeModel(pendingModel); }
         showError(error);
-        start.textContent = 'Select another scene';
-        start.disabled = true;
+        start.textContent = requestedScene !== null || sceneChosen ? 'Reload' : 'Select another scene';
+        start.disabled = requestedScene === null && !sceneChosen;
       } finally {
         sceneSelect.disabled = false;
       }
@@ -585,9 +591,8 @@
             modeLabel.textContent = 'Click the scene to explore · Esc pauses';
           }
         } else {
-          scenePicker.hidden = false;
-          menuTitle.textContent = 'What scene would you like to explore?';
-          status.textContent = 'That scene is not available. Choose a scene below.';
+          loadStage = 'Resolving the requested scene';
+          showError(new Error('That scene is not available. Open this page without the scene parameter to choose a scene.'));
         }
       }
 
