@@ -1516,6 +1516,8 @@ def build_pool_patio_furniture(*, material, box, mesh, beam, pt, root,
 def build_den_furniture(*, material, box, mesh, beam, pt, root,
                        SCALE, fz, dark, ceramic):
     """Study immediately right of entry; furnishings from the office photo."""
+    import bpy
+    den_before = set(root.all_objects)
     group = 'Interior furniture'
     oak = material('Den pale oak',(.55,.38,.19),.46,.001)
     ivory = material('Den cream console',(.84,.82,.71),.52)
@@ -1704,6 +1706,28 @@ def build_den_furniture(*, material, box, mesh, beam, pt, root,
     assert 896+.72/SCALE < 954  # Desk stops before bath doorway.
     assert 1006+.38/SCALE < 1032-.115/(2*SCALE)
     assert 946+.80/SCALE < 1020
+    # Swap east/west furniture across the study centerline (x=836..1032).
+    # Reflect complete assemblies, including equipment and lamp, without
+    # moving any house geometry or reversing the north/south arrangement.
+    import bmesh
+    bpy.context.view_layer.update()
+    mirror_x = pt(((836+1032)/2,0))[0]
+    reflection = (Matrix.Translation((mirror_x,0,0)) @
+                  Matrix.Diagonal((-1,1,1,1)) @
+                  Matrix.Translation((-mirror_x,0,0)))
+    for ob in set(root.all_objects)-den_before:
+        if ob.type != 'MESH':
+            continue
+        local_transform = ob.matrix_world.inverted() @ reflection @ ob.matrix_world
+        ob.data.transform(local_transform)
+        # Reflection reverses winding; recalculate baked mesh normals.
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+    root['den_layout'] = 'East/west furnishings mirrored across plan x=934'
     root['den_furniture_reference'] = (
         'User den photo: pale oak desk, black rolling executive chair, bowed '
         'cream computer console, secondary workstation, monitors/printers/tower, '
