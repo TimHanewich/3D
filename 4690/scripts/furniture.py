@@ -1398,6 +1398,121 @@ def build_dining_furniture(*, material, box, mesh, beam, pt, root,
     )
 
 
+def build_pool_patio_furniture(*, material, box, mesh, beam, pt, root,
+                              SCALE):
+    """Outdoor dining table and six sling chairs on the covered lanai."""
+    group = 'Outdoor furniture'
+    white = material('Pool patio white enamel',(.88,.90,.85),.36)
+    sling = material('Pool patio slate blue sling',(.22,.32,.39),.94,.001)
+    glass = material('Pool patio textured glass',(.76,.86,.84),.17,.0005)
+    glass.node_tree.nodes.get('Principled BSDF').inputs['Transmission Weight'].default_value = .85
+    glass.node_tree.nodes.get('Principled BSDF').inputs['IOR'].default_value = 1.45
+    # Living French doors are at plan y=540. North is positive world Y.
+    # Keep the complete set on the existing lanai (y=410..540), rather
+    # than creating or guessing additional pool/deck geometry.
+    center = Vector(pt((850,467),.025))
+    def q(x,y,z):
+        return center+Vector((x,y,z))
+    def soft(label,p,size,mat=white,r=.008):
+        ob = box('Pool patio '+label,p,size,mat,group)
+        mod = ob.modifiers.new('Rounded outdoor edges','BEVEL')
+        mod.width = r
+        mod.segments = 3
+        return ob
+    def tube(label,points,radius=.018):
+        # Round-section aluminum tubing, one continuous mesh per rail.
+        points = [Vector(p) for p in points]
+        vs,fs = [],[]
+        segments = 12
+        for i,p in enumerate(points):
+            tangent = (points[min(i+1,len(points)-1)]-
+                       points[max(0,i-1)]).normalized()
+            axis = tangent.cross(Vector((0,0,1)))
+            if axis.length < .01:
+                axis = tangent.cross(Vector((0,1,0)))
+            axis.normalize()
+            other = tangent.cross(axis).normalized()
+            for j in range(segments):
+                t = j*2*math.pi/segments
+                vs.append(tuple(p+radius*(axis*math.cos(t)+other*math.sin(t))))
+        for i in range(len(points)-1):
+            for j in range(segments):
+                a,b = i*segments+j,i*segments+(j+1)%segments
+                fs.append((a,b,b+segments,a+segments))
+        fs += [tuple(reversed(range(segments))),
+               tuple(range((len(points)-1)*segments,len(points)*segments))]
+        ob = mesh('Pool patio '+label,vs,fs,white,group)
+        for face in ob.data.polygons:
+            if len(face.vertices) == 4:
+                face.use_smooth = True
+        return ob
+    # Oval glass dining table, long axis parallel to the French-door wall.
+    rx,ry = .94,.45
+    n = 64
+    vs = [tuple(q(rx*math.cos(i*2*math.pi/n),ry*math.sin(i*2*math.pi/n),z))
+          for z in (.728,.746) for i in range(n)]
+    fs = [tuple(reversed(range(n))),tuple(range(n,2*n))]
+    fs += [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    mesh('Pool patio oval glass tabletop',vs,fs,glass,group)
+    tube('oval tabletop rim',[q(rx*math.cos(i*2*math.pi/n),
+                                 ry*math.sin(i*2*math.pi/n),.735)
+                             for i in range(n+1)],.025)
+    for x in (-.66,.66):
+        for y in (-.30,.30):
+            tube('table splayed leg',[q(x*1.10,y*1.12,.02),q(x,y,.70)],.023)
+    tube('table lower cross brace',[q(-.66,0,.25),q(.66,0,.25)],.018)
+    for x in (-.66,.66):
+        tube('table end brace',[q(x,-.30,.25),q(x,.30,.25)],.018)
+
+    def chair(x,y,angle,index):
+        base = q(x,y,0)
+        def cq(u,v,z):
+            return base+Vector((u*math.cos(angle)-v*math.sin(angle),
+                                u*math.sin(angle)+v*math.cos(angle),z))
+        # Local front is -Y. White tubular armchair with blue sling panels.
+        for u in (-.255,.255):
+            tube('chair %d side frame' % index,[cq(u,-.30,.025),
+                 cq(u,-.22,.44),cq(u,.20,.43),cq(u,.34,.97)],.019)
+            tube('chair %d rear leg' % index,[cq(u,.31,.025),cq(u,.20,.43)],.019)
+            tube('chair %d curved arm' % index,[cq(u,-.23,.43),
+                 cq(u,-.29,.59),cq(u,-.22,.64),cq(u,.22,.64),cq(u,.25,.71)],.020)
+        tube('chair %d seat front rail' % index,[cq(-.255,-.22,.44),cq(.255,-.22,.44)])
+        tube('chair %d back top rail' % index,[cq(-.255,.34,.97),cq(.255,.34,.97)])
+        # Slight seat sag and bowed back, tessellated for textile depth.
+        for label,rows in [('seat',[(-.22,.445),(-.10,.425),(.08,.425),(.20,.44)]),
+                           ('back',[(.20,.45),(.23,.61),(.28,.80),(.34,.965)])]:
+            vs,fs = [],[]
+            for v,z in rows:
+                for i in range(13):
+                    u = -.225+i*.45/12
+                    sag = .012*(1-(u/.225)**2)
+                    vs.append(tuple(cq(u,v+sag if label == 'back' else v,
+                                       z-sag if label == 'seat' else z)))
+            for j in range(len(rows)-1):
+                for i in range(12):
+                    a = j*13+i
+                    fs.append((a,a+1,a+14,a+13))
+            ob = mesh('Pool patio chair %d blue sling %s' % (index,label),vs,fs,sling,group)
+            mod = ob.modifiers.new('Sling fabric thickness','SOLIDIFY')
+            mod.thickness = .004
+            for face in ob.data.polygons:
+                face.use_smooth = True
+    for i,(x,y,angle) in enumerate([
+            (-.46,.74,0),(.46,.74,0),
+            (-.46,-.74,math.pi),(.46,-.74,math.pi),
+            (-1.22,0,math.pi/2),(1.22,0,-math.pi/2)],1):
+        chair(x,y,angle,i)
+    # Keep all chair backs inside the lanai; door-side clearance is .31 m.
+    assert (540-467)*SCALE-(.74+.34) > .30
+    assert (467-410)*SCALE > .74+.34
+    root['pool_patio_furniture_reference'] = (
+        'User pool photo red box: outdoor oval glass table and six '
+        'white aluminum/slate-blue sling armchairs; centered outside living '
+        'French doors on existing lanai at plan (850,467), deck z=.025; '
+        'dimensions and placement estimated; no pool or enclosure generated'
+    )
+
+
 def main():
     """Manual Blender entry point; independent of house.py and its globals."""
     import bpy
@@ -1507,7 +1622,9 @@ def main():
     build_dining_furniture(material=material,box=box,mesh=mesh,
                           beam=beam,pt=pt,root=root,SCALE=scale,
                           fz=floor_z,ceramic=ceramic)
-    print('Family room, living room, dining room and all three bedrooms rebuilt; house geometry unchanged.')
+    build_pool_patio_furniture(material=material,box=box,mesh=mesh,
+                              beam=beam,pt=pt,root=root,SCALE=scale)
+    print('Interior furnishings and pool patio set rebuilt; house geometry unchanged.')
 
 
 if __name__ == '__main__':
