@@ -1734,6 +1734,118 @@ def build_interior():
 
     photo_kitchen()
 
+    def family_fireplace():
+        # Center across the family room, not the short pool-bath wall.
+        # Keep the existing front-to-back position and connect the chase
+        # to the rear wall; doors and bathroom fixtures remain unchanged.
+        group = 'Interior fixtures'
+        cream = material('Fireplace cream painted surround',(.91,.88,.79),.55)
+        recess = material('Fireplace warm niche plaster',(.76,.70,.57),.85)
+        soot = material('Fireplace charcoal firebox',(.025,.023,.021),.92)
+        iron = material('Fireplace black metal frame',(.045,.043,.039),.30)
+        room_left = 367+thick/(2*SCALE)
+        room_right = 607-WALL_THICKNESS/(2*SCALE)
+        fireplace_x = (room_left+room_right)/2
+        fireplace_y = 224+thick/(2*SCALE)
+        base = Vector(pt((fireplace_x,fireplace_y),fz))
+        root['family_fireplace_center_plan_x'] = fireplace_x
+        def q(x,d,z):
+            return base+Vector((x,-d,z))
+        def part(label,x0,x1,d0,d1,z0,z1,mat=cream):
+            return box('Family fireplace '+label,
+                       q((x0+x1)/2,(d0+d1)/2,(z0+z1)/2),
+                       (x1-x0,d1-d0,z1-z0),mat,group)
+
+        # Close the space behind the centered feature against the rear wall.
+        rear_face = 188+WALL_THICKNESS/(2*SCALE)
+        chase_depth = (fireplace_y-rear_face)*SCALE
+        part('rear chase',-.70,.70,-chase_depth-.01,0,
+             0,WALL_HEIGHT-fz,paint)
+        assert fireplace_x-.735/SCALE > 446
+        assert abs((fireplace_x-room_left)-(room_right-fireplace_x)) < 1e-6
+
+        # Hollow firebox: real depth behind the opening, not a black decal.
+        part('back',-.70,.70,0,.055,0,WALL_HEIGHT-fz,recess)
+        part('left pier',-.70,-.50,.055,.46,0,1.24)
+        part('right pier',.50,.70,.055,.46,0,1.24)
+        part('raised hearth base',-.70,.70,.055,.46,0,.24)
+        part('overmantel apron',-.50,.50,.055,.46,.88,1.24)
+        part('firebox rear',-.50,.50,.055,.075,.24,.88,soot)
+        for x0,x1 in ((-.50,-.48),(.48,.50)):
+            part('firebox side lining',x0,x1,.075,.465,.24,.88,soot)
+        part('firebox floor',-.50,.50,.075,.47,.24,.26,soot)
+        part('firebox ceiling',-.50,.50,.075,.46,.86,.88,soot)
+        for x0,x1 in ((-.53,-.48),(.48,.53)):
+            part('black jamb',x0,x1,.465,.485,.22,.91,iron)
+        for z0,z1 in ((.22,.26),(.86,.91)):
+            part('black opening rail',-.53,.53,.465,.485,z0,z1,iron)
+        # Shallow hearth and layered cream mantel, matching the photograph.
+        part('hearth cap',-.72,.72,.03,.53,.03,.075,stone)
+        for z0,z1,depth,half in ((1.17,1.205,.49,.71),
+                               (1.205,1.24,.515,.72),
+                               (1.24,1.28,.55,.73),
+                               (1.28,1.33,.575,.735)):
+            part('mantel molding',-half,half,.02,depth,z0,z1)
+
+        # Recessed display above the mantel and a second high display tier.
+        # Open fronts; the rounded central chimney is set back in each niche.
+        for x0,x1 in ((-.70,-.63),(.63,.70)):
+            part('full-height niche side',x0,x1,.055,.44,
+                 1.33,WALL_HEIGHT-fz)
+        part('main niche sill',-.63,.63,.055,.46,1.33,1.38)
+        part('broad display header',-.70,.70,.055,.47,2.38,2.60)
+        part('upper display shelf',-.70,.70,.055,.49,2.60,2.645)
+        part('ceiling cornice',-.70,.70,.055,.46,
+             WALL_HEIGHT-fz-.08,WALL_HEIGHT-fz)
+        # Half-round plaster column, flat against the niche backing.
+        profile = [(-.17,.055),(.17,.055)]
+        profile += [(.17*math.cos(math.pi*i/32),
+                     .055+.17*math.sin(math.pi*i/32)) for i in range(1,33)]
+        # Omit the duplicate final endpoint before extruding the profile.
+        profile = profile[:-1]
+        count = len(profile)
+        verts = [tuple(q(x,d,z)) for z in (1.38,WALL_HEIGHT-fz-.08)
+                 for x,d in profile]
+        faces = [tuple(reversed(range(count))),tuple(range(count,2*count))]
+        faces += [(i,(i+1)%count,(i+1)%count+count,i+count)
+                  for i in range(count)]
+        mesh('Family fireplace rounded chimney',verts,faces,cream,group)
+
+        # Recessed warm lenses only: do not introduce scene lights.
+        lens = material('Fireplace niche warm lenses',(1.0,.79,.42),.3)
+        shader = lens.node_tree.nodes.get('Principled BSDF')
+        shader.inputs['Emission Color'].default_value = (1.0,.73,.34,1)
+        shader.inputs['Emission Strength'].default_value = 2.0
+        for x in (-.40,.40):
+            part('niche downlight rim',x-.045,x+.045,.24,.33,2.365,2.38,metal)
+            part('niche downlight lens',x-.032,x+.032,.25,.32,2.36,2.365,lens)
+
+        # Small wall clock on the central chimney, as in the reference.
+        def clock_disc(label,radius,depth,mat):
+            points = [tuple(q(radius*math.cos(2*math.pi*i/48),depth,
+                              1.96+radius*math.sin(2*math.pi*i/48)))
+                      for i in range(48)]
+            return mesh('Family fireplace clock '+label,points,
+                        [tuple(range(48))],mat,group)
+        clock_disc('dark rim',.16,.231,iron)
+        clock_disc('ivory face',.143,.234,ceramic)
+        for i in range(12):
+            t = 2*math.pi*i/12
+            beam('Family fireplace clock tick',
+                 q(.122*math.sin(t),.237,1.96+.122*math.cos(t)),
+                 q(.135*math.sin(t),.237,1.96+.135*math.cos(t)),
+                 .005,iron,group)
+        beam('Family fireplace clock minute hand',q(0,.24,1.96),
+             q(-.075,.24,2.035),.008,iron,group)
+        beam('Family fireplace clock hour hand',q(0,.241,1.96),
+             q(.055,.241,1.995),.009,iron,group)
+        root['family_fireplace_reference'] = (
+            'User photo: cream surround, black recessed firebox, layered '
+            'mantel, two display tiers and rounded chimney; estimated'
+        )
+
+    family_fireplace()
+
     shared = worktop('Shared bath double vanity',(219,437,311,466),.86)
     for x in (235,291):
         sink('Shared bath basin',shared,(x,451),.86,.205,.17)
@@ -1987,8 +2099,7 @@ def build_interior():
         table('Family coffee table',(474,346),1.15,.62,.40)
         furniture('Family media console',(559,209),(1.37,.45,.58),fz+.29,oak)
         furniture('Family television',(559,204),(1.30,.045,.76),1.30,dark)
-        furniture('Family optional fireplace',(482,210),(1.36,.62,1.16),fz+.58,stone)
-        furniture('Family fireplace inset',(482,227),(.88,.025,.60),fz+.55,dark)
+        # Permanent photo-reference fireplace is built by family_fireplace().
         sofa('Living room sofa',(845,608),2.25)
         table('Living coffee table',(846,665),1.18,.62,.40)
         chair('Living accent chair',(931,673),-math.pi/2)
@@ -2100,6 +2211,16 @@ for r in roofs:
                 mid = start+(end-start)*((i+.5)/steps)
                 visible = (name == FRONT_GABLE_NAME or
                            roof_z(gable_roof,mid.x,mid.y) <= mid.z+.025)
+                # The pool-bath hip overlaps the family-room roof. Its
+                # buried south eave and side returns are NOT exterior trim:
+                # at z=3.20 their fascia hangs below the flat ceiling,
+                # producing the stray L-shaped bars above the fireplace.
+                # Keep only exposed stretches of this roof's fascia/gutter.
+                if name == 'Pool bath hip':
+                    visible = visible and all(
+                        roof_z(other,mid.x,mid.y) <= mid.z+.025
+                        for other in roofs if other[0] != name
+                    )
             if visible and run is None:
                 run = i
             elif not visible and run is not None:
@@ -2147,6 +2268,63 @@ prism('Covered lanai roof',lanai,3.03,3.18,roofmat,'Roofs')
 beam('Lanai rear fascia',pt((607,410),3.08),pt((1100,410),3.08),.18)
 for x in (617,1090):
     box('Lanai support',pt((x,420),1.50),(.20,.20,3.00),stucco,'Trim')
+
+# POOL_BATH_ROOF_CLEARANCE_V3
+# The user identified the intruding object as the roof mesh itself.
+# Bake its thickness BEFORE cutting so Solidify cannot recreate the lip.
+if MAKE_INTERIOR and INCLUDE_POOL_BATH:
+    pool_roof = next((ob for ob in groups['Roofs'].objects
+                      if ob.name == 'Pool bath hip'),None)
+    if pool_roof is not None:
+        bpy.ops.object.select_all(action='DESELECT')
+        pool_roof.select_set(True)
+        bpy.context.view_layer.objects.active = pool_roof
+        for mod in list(pool_roof.modifiers):
+            if mod.type == 'SOLIDIFY':
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+        # Clip only the portion inside the family room, up into the ceiling.
+        # The exterior overhang and the roof above the bathroom remain.
+        clearance = [(367,224),(446,224),(446,188),
+                     (607,188),(607,440),(367,440)]
+        cutter = prism('Pool bath roof interior clearance',clearance,
+                       0,WALL_HEIGHT+.03,None,'Roofs')
+        difference(pool_roof,cutter)
+        pool_roof['family_room_clearance'] = 'V3: roof mesh and thickness cut'
+        root['pool_bath_roof_clearance_fix'] = 'V3'
+
+# FAMILY_CEILING_TRIM_FIX_V2
+# Clip the actual fascia/gutter solids against the family-room interior.
+# Roof-height sampling alone does not account for the trim's thickness.
+# Never cut the fireplace, room walls, ceiling, or unrelated scene objects.
+if MAKE_INTERIOR:
+    family_trim_void = [(367,224),(446,224),(446,188),
+                        (607,188),(607,440),(367,440)]
+    # Extend the cut just into the ceiling so no sliver remains below it.
+    trim_cut_top = WALL_HEIGHT+.01
+    family_xmin,family_ymax = xy((367,188))
+    family_xmax,family_ymin = xy((607,440))
+    bpy.context.view_layer.update()
+    clipped_trim = []
+    for ob in list(groups['Roofs'].objects):
+        if ob.type != 'MESH' or not ob.name.startswith(('Eave fascia','Rain gutter')):
+            continue
+        corners = [ob.matrix_world @ Vector(v) for v in ob.bound_box]
+        if (max(v.x for v in corners) <= family_xmin or
+                min(v.x for v in corners) >= family_xmax or
+                max(v.y for v in corners) <= family_ymin or
+                min(v.y for v in corners) >= family_ymax or
+                min(v.z for v in corners) >= trim_cut_top):
+            continue
+        name = ob.name
+        cutter = prism('Family ceiling trim clearance',family_trim_void,
+                       0,trim_cut_top,None,'Roofs')
+        difference(ob,cutter)
+        clipped_trim.append(name)
+        if not ob.data.polygons:
+            bpy.data.objects.remove(ob,do_unlink=True)
+    root['family_ceiling_trim_fix'] = 'V2: direct interior-volume clipping'
+    root['family_ceiling_clipped_trim'] = ', '.join(clipped_trim)
+    print('Family ceiling trim fix V2: clipped %d trim objects' % len(clipped_trim))
 
 # Frame-only mode removes glazing from this generated house only. Do this
 # after assembly so helpers can still position and finish their objects.
