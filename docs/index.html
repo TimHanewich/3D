@@ -102,6 +102,13 @@
     const errorDetails = document.querySelector('#error-details');
     const sceneSelect = document.querySelector('#scene-select');
     const sceneUpload = document.querySelector('#scene-upload');
+    const scenePicker = sceneSelect.closest('section');
+    const menuTitle = document.querySelector('#title');
+    const requestedScene = new URLSearchParams(location.search).get('scene');
+    if (requestedScene) {
+      scenePicker.hidden = true;
+      menuTitle.textContent = 'Loading your scene…';
+    }
     let modelName = '(no scene selected)';
     let phase = 'loading';
     let loadStage = 'Checking the page setup';
@@ -125,6 +132,8 @@
       }
       if (error == null) details.push('No error details were provided by the browser.');
       details.push('If the browser only reports a network error (such as "Failed to fetch"), an HTTP status or server message may not be available to this page. Check the browser Console and Network tabs for additional details, including possible CORS blocking.');
+      scenePicker.hidden = false;
+      menuTitle.textContent = 'What scene would you like to explore?';
       phase = 'error';
       overlay.hidden = false;
       crosshair.hidden = true;
@@ -271,6 +280,8 @@
         overlay.hidden = false;
         crosshair.hidden = true;
         if (phase === 'ready') {
+          scenePicker.hidden = false;
+          menuTitle.textContent = 'What scene would you like to explore?';
           status.textContent = 'Paused. Ready for another look around?';
           start.textContent = 'Continue exploring';
         }
@@ -561,6 +572,24 @@
       status.textContent = 'Choose a scene below, then click Explore to walk through it.';
       start.textContent = 'Select a scene first';
       camera.position.set(0, eyeHeight, 5);
+
+      if (requestedScene) {
+        // Only resolve library entries; never fetch an arbitrary query-string path.
+        const sceneId = requestedScene.trim().replace(/\.glb$/i, '').toLowerCase();
+        const entry = library.find(entry => entry.file.replace(/\.glb$/i, '').toLowerCase() === sceneId);
+        if (entry) {
+          selectPane(entry.file);
+          await loadScene(entry);
+          if (phase === 'ready') {
+            overlay.hidden = true;
+            modeLabel.textContent = 'Click the scene to explore · Esc pauses';
+          }
+        } else {
+          scenePicker.hidden = false;
+          menuTitle.textContent = 'What scene would you like to explore?';
+          status.textContent = 'That scene is not available. Choose a scene below.';
+        }
+      }
 
       renderer.setAnimationLoop(() => {
         const now = performance.now();
