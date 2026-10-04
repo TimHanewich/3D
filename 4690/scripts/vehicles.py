@@ -3,8 +3,9 @@ Run AFTER house.py in Blender's Text Editor. No external assets required.
 Only the V4690 collection is replaced. House, presentation and files untouched.
 Meters; house.py's traced-plan transform is reproduced without importing it.
 Estimated geometry, not an identified production model or measured boat.
-Boat is parked lengthwise inside the garage; this is NOT a swept-path test
-through its west-facing doors. Trailer and folded canopy are illustrative.
+Boat faces the west double garage door, stern toward the east garage wall.
+Boat and trailer are uniformly reduced to fit this bay. This is NOT a
+swept-path test through the doors. Trailer and folded canopy are illustrative.
 No automatic save. Designed for Blender 4.x/5.x; not execution-tested here.
 """
 import math
@@ -15,8 +16,9 @@ from mathutils import Vector
 # -------------------------- editable settings --------------------------
 PREFIX = 'V4690'
 SCALE = 13.0 * .3048 / 207.0
-PARK_PLAN = (355, 1028)
-HEADING_DEGREES = 0.0       # Local +Y = bow, toward rear of house at zero.
+PARK_PLAN = (355, 933)     # Centered on the west double garage door.
+HEADING_DEGREES = 90.0     # Bow faces west (-X); stern faces the east wall.
+VEHICLE_SCALE = .84         # Uniform boat AND trailer scale; floor stays fixed.
 FLOOR_Z = .053              # Top of house.py's garage wood planks.
 BIMINI_RAISED = False       # Folded for storage; True displays photo-style top.
 MAKE_TRAILER = True
@@ -54,6 +56,9 @@ def build_vehicles():
     anchor.location = ((PARK_PLAN[0]-710)*SCALE,
                        (1080-PARK_PLAN[1])*SCALE, FLOOR_Z)
     anchor.rotation_euler.z = math.radians(HEADING_DEGREES)
+    if VEHICLE_SCALE <= 0:
+        raise ValueError('VEHICLE_SCALE must be positive')
+    anchor.scale = (VEHICLE_SCALE,)*3
 
     def material(name, color, rough=.4, metal=0, transmission=0):
         key = PREFIX+'_'+name
@@ -501,11 +506,14 @@ def build_vehicles():
         xmin,xmax = min(v.x for v in corners),max(v.x for v in corners)
         ymin,ymax = min(v.y for v in corners),max(v.y for v in corners)
         zmin,zmax = min(v.z for v in corners),max(v.z for v in corners)
-        # Use the narrower front garage width; y=813 stops before laundry.
-        gx0 = (186-710)*SCALE+.11
+        # Door-facing bay: west exterior face to east partition, kept within
+        # the double door's 4.20 m span (centered at plan y=933).
+        # These bounds exclude the laundry and the front garage wall step.
+        gx0 = (160-710)*SCALE+.11
         gx1 = (524-710)*SCALE-.06
-        gy0 = (1080-1240)*SCALE+.11
-        gy1 = (1080-813)*SCALE-.06
+        door_center_y = (1080-933)*SCALE
+        gy0 = door_center_y-2.10+.15
+        gy1 = door_center_y+2.10-.15
         fits = (xmin >= gx0 and xmax <= gx1 and ymin >= gy0 and ymax <= gy1
                 and zmin >= FLOOR_Z-.01 and zmax < 3.18)
         root['static_parking_envelope_ok'] = fits
@@ -515,7 +523,8 @@ def build_vehicles():
         print('V4690 conservative garage envelope:', 'PASS' if fits else 'CHECK PLACEMENT')
     root['reference'] = 'User boat photographs; dimensions and trailer estimated'
     root['canopy'] = 'Raised' if BIMINI_RAISED else 'Folded for storage'
-    root['parking_note'] = 'Lengthwise garage parking; no swept-path/access validation'
+    root['parking_note'] = 'Bow toward west double door; stern toward east wall; no swept-path validation'
+    root['vehicle_scale'] = VEHICLE_SCALE
     print('V4690 boat created; house, cameras, lighting and render settings unchanged.')
     return root
 
