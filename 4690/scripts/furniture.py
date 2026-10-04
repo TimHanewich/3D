@@ -517,7 +517,10 @@ def build_bedroom_2_furniture(*, material, box, mesh, beam, pt, root,
         return ob
 
     # Local head is +Y, pointing east; foot faces the west window.
-    bed = Vector(pt((281,618),fz))
+    # East wall interior face: x=367 minus half its .115 m thickness.
+    # Headboard back is 1.03 + .028 m from the bed center.
+    bed_plan_x = 367-(.115/2+1.03+.028)/SCALE
+    bed = Vector(pt((bed_plan_x,618),fz))
     angle = -math.pi/2
     def q(x,y,z):
         return bed+Vector((y,-x,z))
@@ -663,11 +666,6 @@ def build_bedroom_2_furniture(*, material, box, mesh, beam, pt, root,
         soft('armoire door',aq(x,-.28,1.03),(.397,.035,1.77),white,math.pi/2)
         soft('armoire inset panel',aq(x,-.304,1.03),(.31,.012,1.57),inset,math.pi/2)
         soft('armoire knob',aq(x*.18,-.325,1.0),(.025,.03,.025),pink,r=.01)
-    for i in range(32):
-        t0,t1 = math.pi*i/32,math.pi*(i+1)/32
-        beam('Bedroom 2 photo armoire arched crown',
-             aq(.46*math.cos(t0),0,1.95+.19*math.sin(t0)),
-             aq(.46*math.cos(t1),0,1.95+.19*math.sin(t1)),.055,white,group)
 
     # Little dollhouse-shaped bookcase near the north end of the west window.
     doll = Vector(pt((180,582),fz))
@@ -678,9 +676,6 @@ def build_bedroom_2_furniture(*, material, box, mesh, beam, pt, root,
     for z in (.04,.34,.64,.91):
         soft('dollhouse shelf',hq(0,0,z),(.66,.27,.025),white,math.pi/2)
     soft('dollhouse back',hq(0,.13,.45),(.66,.02,.90),inset,math.pi/2)
-    for side in (-1,1):
-        beam('Bedroom 2 photo dollhouse pink roof',hq(side*.38,0,.92),
-             hq(0,0,1.18),.045,pink,group,depth=.31)
     for i in range(6):
         soft('dollhouse book pages',hq(-.25+i*.045,-.025,.77),(.035,.16,.20),pages,math.pi/2,r=.001)
         soft('dollhouse book spine',hq(-.25+i*.045,-.112,.77),(.038,.012,.21),
@@ -711,7 +706,7 @@ def build_bedroom_2_furniture(*, material, box, mesh, beam, pt, root,
     root['bedroom_2_furniture_reference'] = (
         'User mint-bedroom photo: curved white bed, pink skirt and floral '
         'duvet, ruffled pillows and teddy, ivory desk/hutch, M ornament, '
-        'arched armoire, pink-roof dollhouse bookcase and white ceiling fan; '
+        'flat-top armoire, open small bookcase and white ceiling fan; '
         'sizes/placement estimated; walls, closet, window and carpet unchanged'
     )
 
