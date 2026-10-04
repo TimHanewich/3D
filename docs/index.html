@@ -188,7 +188,7 @@
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
       renderer.setSize(innerWidth, innerHeight);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      // Match the scripts' Standard/sRGB intent; do not replace exported materials.
+      // Keep the existing sRGB/tone mapping settings for the Lambert comparison.
       renderer.toneMapping = THREE.NoToneMapping;
       document.body.prepend(renderer.domElement);
 
@@ -329,14 +329,14 @@
       const ktx2 = new KTX2Loader().setTranscoderPath(base + 'basis/').detectSupport(renderer);
       const loader = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
       // Swap decoded GLB materials before the model's first render.
-      const USE_CHEAP_MATERIALS = false;
+      const USE_CHEAP_MATERIALS = true;
       function swapToCheapMaterials(model) {
         if (!USE_CHEAP_MATERIALS) return;
         const cache = new Map();
         function convert(old) {
           if (!old) return old;
           if (!cache.has(old)) {
-            const cheap = new THREE.MeshBasicMaterial({
+            const cheap = new THREE.MeshLambertMaterial({
               name: old.name,
               map: old.map || null,
               // Keep the GLB's base-color tint, including textured materials.
