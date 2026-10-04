@@ -1112,7 +1112,16 @@ def build_interior():
     for name,poly in carpet_areas:
         prism(name+' carpet floor',poly,INTERIOR_FLOOR_Z,fz-.002,
               carpet,'Interior floors')
-    # Laundry, gallery, foyer, passages and garage retain the wood base.
+    # Garage cement follows the bedroom closet, laundry and exterior walls.
+    garage_cement = material('Garage cement floor', (.48,.49,.48), .92, .008)
+    cement_areas = [
+        ('Garage',[(160,758),(300,758),(300,813),(524,813),
+                    (524,1240),(186,1240),(186,1067),(160,1067)]),
+    ]
+    for name,poly in cement_areas:
+        prism(name+' cement floor',poly,INTERIOR_FLOOR_Z,fz-.002,
+              garage_cement,'Interior floors')
+    # Laundry, gallery, foyer and passages retain the wood base.
     # Exterior porch and lanai paving remain unchanged.
 
     # Fixtures use modeled hollow bowls, not solid blocks painted as sinks.
@@ -1366,7 +1375,7 @@ def build_interior():
         mod.object = cutter
         bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.data.objects.remove(cutter,do_unlink=True)
-        for name,poly in tile_areas+carpet_areas:
+        for name,poly in tile_areas+carpet_areas+cement_areas:
             # Both layers must stop at the same finish boundary. Leaving
             # the backing here creates a coplanar wood/tile or wood/carpet
             # surface even after all of the visible planks are removed.
@@ -1378,7 +1387,7 @@ def build_interior():
         wood_base.data.materials.append(honey)
         root['wood_floor_reference'] = (
             'Original kitchen honey oak planks extended continuously; '
-            'bathrooms and carpeted bedrooms excluded'
+            'bathrooms, carpeted bedrooms and cement garage excluded'
         )
 
         # Start the west run beyond the existing bedroom doorway.
