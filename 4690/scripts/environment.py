@@ -53,7 +53,11 @@ PLANTING_MOUND_CENTER = FRONT_LEFT_TREE_POSITION  # Move the planted bank too.
 PLANTING_MOUND_RADII = (2.10, 2.65)    # Local planted bank, not the approach.
 MAKE_STOP_SIGN = True
 STOP_SIGN_POSITION = (-19.95, -14.35)  # Opposite (west) verge of driveway entrance.
-FOLIAGE_DENSITY = 1.0   # .5 for lighter geometry; 1.5 for fuller crowns.
+LOW_RES_GREENERY = True  # False restores the original detailed vegetation.
+FOLIAGE_DENSITY = .25 if LOW_RES_GREENERY else 1.0
+# Lightweight leaves cover more area to retain a lush silhouette.
+GREENERY_LEAF_SCALE = 1.6 if LOW_RES_GREENERY else 1.0
+GREENERY_LEAFLET_STEP = 3 if LOW_RES_GREENERY else 1
 rng = random.Random(SEED)
 
 
@@ -364,6 +368,13 @@ def leaf(verts,faces,indices,base,tip,width,mat_index=0):
     ref = Vector((0,0,1)) if abs(d.normalized().z)<.94 else Vector((1,0,0))
     side = d.cross(ref).normalized()*width
     center = base+d*.46
+    if LOW_RES_GREENERY:
+        # A planar quad replaces the original four-triangle folded leaf.
+        k = len(verts)
+        verts.extend([tuple(base),tuple(center+side),tuple(tip),tuple(center-side)])
+        faces.append((k,k+1,k+2,k+3))
+        indices.append(mat_index)
+        return
     ridge = center+Vector((0,0,width*.22))
     k = len(verts)
     verts.extend([tuple(base),tuple(center+side),tuple(tip),tuple(center-side),tuple(ridge)])
@@ -381,7 +392,7 @@ def leaf_cloud(name,clusters,mats,group='Shrubs',density=150,size=.16):
             r = math.sqrt(1-zz*zz)
             p = center+Vector((r*math.cos(theta)*radii[0],r*math.sin(theta)*radii[1],zz*radii[2]))*radial
             theta = rng.random()*math.tau
-            length = size*rng.uniform(.75,1.3)
+            length = size*GREENERY_LEAF_SCALE*rng.uniform(.75,1.3)
             direction = Vector((math.cos(theta),math.sin(theta),rng.uniform(-.3,.65))).normalized()
             leaf(verts,faces,ids,p-direction*length/2,p+direction*length/2,
                  length*.25,rng.randrange(len(mats)))
@@ -403,6 +414,8 @@ def shrub(name,x,y,r=.5,h=.7,flowering=False):
 
 def strap_plant(name,x,y,height=.50,radius=.43,mats=strapmats,blades=28):
     verts,faces,ids = [],[],[]
+    if LOW_RES_GREENERY:
+        blades = max(6, int(blades*.4))
     for i in range(blades):
         a = rng.random()*math.tau
         length = radius*rng.uniform(.5,1.25)
@@ -469,7 +482,7 @@ def palm(name,x,y,height=7.0,spread=2.5,lean=(.25,.05)):
             return crown+u*(reach*t)+Vector((0,0,rise*math.sin(math.pi*t*.9)-drop*t*t))
         tube(name+' arching frond rachis',[mid(j/12) for j in range(13)],
              [.024*(1-j/14) for j in range(13)],foliage[2],'Palms',5)
-        for j in range(1,25):
+        for j in range(1,25,GREENERY_LEAFLET_STEP):
             t = j/25
             p = mid(t)
             length = reach*.30*math.sin(math.pi*t)**.7
@@ -1098,7 +1111,7 @@ def add_backyard_photo_planting():
                 return crown+u*length*t+Vector((0,0,rise*math.sin(math.pi*t*.92)-drop*t*t))
             tube(name+' curved frond spine',[mid(j/16) for j in range(17)],
                  [.027*(1-j/19) for j in range(17)],foliage[2],group,6)
-            for j in range(1,34):
+            for j in range(1,34,GREENERY_LEAFLET_STEP):
                 t = j/34
                 center = mid(t)
                 leaflet_length = length*.26*math.sin(math.pi*t)**.65
@@ -1190,7 +1203,7 @@ def add_backyard_photo_planting():
             tube(name+' stiff leaf stalk',[crown,crown.lerp(hub,.55)+Vector((0,0,.10)),hub],
                  [.027,.020,.012],foliage[3],group,6)
             length = rng.uniform(1.05,1.42)
-            for j in range(23):
+            for j in range(0,23,GREENERY_LEAFLET_STEP):
                 angle = -1.23+2.46*j/22
                 direction = forward*math.cos(angle)+side*math.sin(angle)
                 tip = hub+direction*length*rng.uniform(.94,1.04)
