@@ -213,8 +213,15 @@
         flying = false;
         camera.position.copy(spawn);
         feetY = spawn.y - eyeHeight;
-        if (spawnRotation) camera.quaternion.copy(spawnRotation);
-        else camera.lookAt(lookTarget);
+        if (spawnRotation) {
+          // Preserve the spawn heading, but always start level (no pitch or roll).
+          const heading = new THREE.Euler().setFromQuaternion(spawnRotation, 'YXZ');
+          camera.rotation.set(0, heading.y, 0, 'YXZ');
+        }
+        else {
+          // Automatic starts face the scene horizontally, not above eye level.
+          camera.lookAt(lookTarget.x, camera.position.y, lookTarget.z);
+        }
         updateMode();
       }
       controls.addEventListener('lock', () => {
