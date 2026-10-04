@@ -63,9 +63,10 @@
         <select id="scene-select" disabled style="width: 100%; padding: 12px; border: 1px solid #ffffff40; border-radius: 8px; background: #122c32; color: #f4f7f5; font: inherit;">
           <option value="">Loading available scenes…</option>
         </select>
+        <input id="scene-upload" type="file" accept=".glb" aria-label="Choose your own GLB scene" hidden>
       </section>
       <button id="start" disabled>Select a scene first</button>
-      <p class="note">Scenes are loaded from this site's scene library. Pause with Esc to select a different scene.</p>
+      <p class="note">Choose a library scene or upload your own self-contained .glb file. Your file stays in your browser. Pause with Esc to select a different scene.</p>
       <p class="note">Keyboard and mouse required. Free exploration: walls do not block movement. Walk mode follows terrain, floors and stairs beneath your feet; fly mode lets you explore anywhere.</p>
     </section>
   </div>
@@ -77,6 +78,7 @@
     const crosshair = document.querySelector('#crosshair');
     const errorDetails = document.querySelector('#error-details');
     const sceneSelect = document.querySelector('#scene-select');
+    const sceneUpload = document.querySelector('#scene-upload');
     let modelName = '(no scene selected)';
     let phase = 'loading';
     let loadStage = 'Checking the page setup';
@@ -344,13 +346,21 @@
       status.textContent = loadStage + '…';
       loadStage = 'Downloading ' + modelName;
       status.textContent = loadStage + '…';
-      const response = await fetch(new URL(file.file, new URL('./scenes/', location.href)));
-      if (!response.ok) {
-        const error = new Error('Scene download failed: HTTP ' + response.status + ' ' + response.statusText);
-        error.response = response;
-        throw error;
+      let data;
+      if (file.upload) {
+        loadStage = 'Reading local file ' + modelName;
+        status.textContent = loadStage + '…';
+        data = await file.upload.arrayBuffer();
+      } else {
+        const response = await fetch(new URL(file.file, new URL('./scenes/', location.href)));
+        if (!response.ok) {
+          const error = new Error('Scene download failed: HTTP ' + response.status + ' ' + response.statusText);
+          error.response = response;
+          throw error;
+        }
+        data = await response.arrayBuffer();
       }
-      const data = await response.arrayBuffer();
+      loadStage = 'Decoding ' + modelName;
       const header = new DataView(data);
       if (data.byteLength < 12 || header.getUint32(0, true) !== 0x46546c67) {
         throw new Error('This file is not a valid binary GLB.');
@@ -474,8 +484,29 @@
       }
       sceneSelect.replaceChildren(new Option('Choose a scene…', ''));
       library.forEach((entry, index) => sceneSelect.add(new Option(entry.name, String(index))));
+      sceneSelect.add(new Option('Upload my own...', 'upload'));
+      let previousSelection = '';
       sceneSelect.addEventListener('change', () => {
+        if (sceneSelect.value === 'upload') {
+          // Restore the selection if the user cancels the file picker.
+          sceneSelect.value = previousSelection;
+          sceneUpload.value = '';
+          sceneUpload.click();
+          return;
+        }
+        previousSelection = sceneSelect.value;
         if (sceneSelect.value !== '') loadScene(library[Number(sceneSelect.value)]);
+      });
+      sceneUpload.addEventListener('change', () => {
+        const file = sceneUpload.files[0];
+        if (!file || phase === 'loading') return;
+        if (!/\.glb$/i.test(file.name)) {
+          status.textContent = 'Please choose a self-contained .glb file.';
+          return;
+        }
+        previousSelection = 'upload';
+        sceneSelect.value = 'upload';
+        loadScene({ name: file.name, file: file.name, upload: file });
       });
       phase = 'waiting';
       sceneSelect.disabled = false;
