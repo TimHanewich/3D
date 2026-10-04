@@ -104,6 +104,12 @@ def material(name, low, high=None, scale=1, bump=0, roughness=.8):
     shader.inputs['Base Color'].default_value = (*low, 1)
     shader.inputs['Roughness'].default_value = roughness
     links.new(shader.outputs['BSDF'], out.inputs['Surface'])
+    # GLB export uses solid Principled colors instead of procedural nodes.
+    # Average the former ramp endpoints; plain leaf colors stay unchanged.
+    color = tuple((a+b)*.5 for a,b in zip(low,high)) if high is not None else low
+    mat.diffuse_color = (*color, 1)
+    shader.inputs['Base Color'].default_value = (*color, 1)
+    return mat
     if high or bump:
         coord = nodes.new('ShaderNodeTexCoord')
         tex = nodes.new('ShaderNodeTexNoise')
