@@ -283,6 +283,218 @@ def build_family_furniture(*, material, box, mesh, beam, pt, root,
     photo_family_furniture()
 
 
+def build_pool_bedroom_furniture(*, material, box, mesh, beam, pt, root,
+                                 SCALE, fz, dark, ceramic):
+    """Bedroom 3: photo-estimated furniture; architecture stays untouched."""
+    group = 'Interior furniture'
+    wood = material('Bedroom 3 golden walnut',(.31,.145,.047),.43,.001)
+    panel = material('Bedroom 3 walnut panels',(.39,.20,.075),.49,.001)
+    cream = material('Bedroom 3 cream chair',(.86,.83,.70),.55)
+    linen = material('Bedroom 3 ivory mattress',(.85,.82,.73),.95,.001)
+    brass = material('Bedroom 3 aged brass',(.32,.23,.10),.28)
+    brass.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .7
+    quilt = [material('Bedroom 3 quilt '+str(i),c,.96,.001) for i,c in enumerate([
+        (.53,.065,.08),(.15,.24,.35),(.69,.68,.55),(.30,.39,.24),
+        (.77,.73,.62),(.34,.38,.43),(.65,.24,.22)])]
+    rng = random.Random(46903224)
+
+    def soft(label,center,size,mat=wood,angle=0,radius=.008):
+        ob = box('Bedroom 3 photo '+label,center,size,mat,group,angle)
+        bevel = ob.modifiers.new('Soft furniture edges','BEVEL')
+        bevel.width = radius
+        bevel.segments = 3
+        return ob
+
+    def turned(label,base,profile,mat=wood,segments=24):
+        base = Vector(base)
+        verts,faces = [],[]
+        for z,r in profile:
+            for j in range(segments):
+                t = 2*math.pi*j/segments
+                verts.append(tuple(base+Vector((r*math.cos(t),r*math.sin(t),z))))
+        for row in range(len(profile)-1):
+            for j in range(segments):
+                a = row*segments+j
+                b = row*segments+(j+1)%segments
+                faces.append((a,b,b+segments,a+segments))
+        faces += [tuple(reversed(range(segments))),
+                  tuple(range((len(profile)-1)*segments,len(profile)*segments))]
+        ob = mesh('Bedroom 3 photo '+label,verts,faces,mat,group)
+        for face in ob.data.polygons:
+            if len(face.vertices) == 4:
+                face.use_smooth = True
+        return ob
+
+    # Headboard on the north wall; bath door occupies x=308..354, y=224.
+    # The single bed stays west of that door, with a clear eastern aisle.
+    bed = Vector(pt((267,289),fz))
+    def q(x,y,z):
+        return bed+Vector((x,y,z))
+    soft('bed platform',q(0,0,.32),(1.10,2.10,.14))
+    for x in (-.53,.53):
+        soft('bed side rail',q(x,0,.39),(.065,2.10,.22),panel)
+        for y in (-1.04,1.04):
+            turned('bed turned post',q(x,y,0),[(0,.04),(.08,.055),(.14,.055),
+                    (.20,.038),(.28,.064),(.34,.05),(.40,.044),
+                    (1.14 if y > 0 else .73,.044)])
+            top = 1.14 if y > 0 else .73
+            turned('bed post finial',q(x,y,top),[(0,.055),(.03,.037),
+                    (.065,.052),(.10,.031),(.11,.005)])
+    for y,top in ((1.04,1.10),(-1.04,.68)):
+        soft('headboard' if y > 0 else 'footboard',q(0,y,(.30+top)/2),
+             (1.04,.065,top-.30),panel)
+        soft('bed end cap',q(0,y,top),(1.12,.09,.055))
+        for x in (-.40,-.27,-.14,0,.14,.27,.40):
+            soft('bed panel vertical groove',q(x,y-.036,(.36+top-.06)/2),
+                 (.007,.005,top-.42),wood,radius=.001)
+    soft('single mattress',q(0,0,.51),(1.00,1.99,.25),linen,radius=.065)
+    soft('quilted pillow',q(0,.69,.72),(.76,.43,.15),quilt[4],radius=.065)
+    # Patchwork surface bends over both sides and the foot of the mattress.
+    # Batched geometry keeps this detailed textile to a single object.
+    verts,faces,indices = [],[],[]
+    def surface(x,y):
+        side = max(0,abs(x)-.50)
+        foot = max(0,-y-.99)
+        return q(x,y,.648-max(side,foot)*1.15+.004*math.sin(x*22+y*17))
+    for ix in range(7):
+        for iy in range(10):
+            x0 = -.77+ix*1.54/7
+            y0 = -1.22+iy*1.95/10
+            base_color = rng.randrange(len(quilt))
+            # Alternate stripe direction from patch to patch, like the photo.
+            for stripe in range(8):
+                xa,xb = x0,x0+1.54/7
+                ya,yb = y0,y0+1.95/10
+                if (ix+iy)%2:
+                    xa += stripe*(1.54/7)/8
+                    xb = xa+(1.54/7)/8
+                else:
+                    ya += stripe*(1.95/10)/8
+                    yb = ya+(1.95/10)/8
+                start = len(verts)
+                verts.extend(tuple(surface(x,y)) for x,y in
+                             ((xa,ya),(xb,ya),(xb,yb),(xa,yb)))
+                faces.append(tuple(range(start,start+4)))
+                indices.append(base_color if stripe%3 else 4)
+    ob = mesh('Bedroom 3 photo draped striped patchwork quilt',verts,faces,None,group)
+    for mat in quilt:
+        ob.data.materials.append(mat)
+    for face,index in zip(ob.data.polygons,indices):
+        face.material_index = index
+    solid = ob.modifiers.new('Quilt thickness','SOLIDIFY')
+    solid.thickness = .006
+    # Matching patterned stripes across the pillow's top.
+    for i in range(15):
+        soft('pillow stripe',q(-.34+i*.048,.69,.797),(.016,.33,.003),
+             quilt[i%len(quilt)],radius=.001)
+
+    # Dresser against the west wall, facing east (local front = -Y).
+    dresser = Vector(pt((184,359),fz))
+    angle = math.pi/2
+    def dq(x,y,z):
+        return dresser+Vector((-y,x,z))
+    soft('dresser carcass',dq(0,0,.47),(1.20,.49,.76),wood,angle)
+    soft('dresser overhanging top',dq(0,0,.89),(1.28,.56,.055),panel,angle)
+    soft('dresser base molding',dq(0,0,.13),(1.25,.53,.07),wood,angle)
+    for x in (-.53,.53):
+        for y in (-.19,.19):
+            turned('dresser foot',dq(x,y,0),[(0,.035),(.04,.046),(.10,.028),(.16,.04)])
+    for row in range(3):
+        z = .25+row*.215
+        soft('dresser drawer face',dq(0,-.259,z),(1.09,.035,.19),panel,angle)
+        soft('drawer inset',dq(0,-.281,z),(.98,.012,.12),wood,angle)
+        for x in (-.34,.34):
+            turned('drawer brass knob',dq(x,-.302,z),[(0,.017),(.02,.017)],brass)
+    # Pleated striped lampshade on the dresser; no scene lights added.
+    lamp = dq(.27,0,.92)
+    soft('lamp square foot',lamp+Vector((0,0,.02)),(.18,.18,.04),cream)
+    turned('lamp ivory stem',lamp,[(.04,.065),(.08,.075),(.12,.035),
+            (.31,.022),(.36,.045),(.40,.032)],cream)
+    turned('lamp shade',lamp,[(.36,.22),(.70,.145),(.70,.138),(.365,.213)],linen,48)
+    for i in range(48):
+        t = 2*math.pi*i/48
+        beam('Bedroom 3 photo shade stripe',lamp+Vector((.222*math.cos(t),.222*math.sin(t),.365)),
+             lamp+Vector((.146*math.cos(t),.146*math.sin(t),.695)),.007,
+             quilt[1] if i%2 else cream,group)
+
+    chair = Vector(pt((187,301),fz))
+    def cq(x,y,z):
+        return chair+Vector((-y,x,z))
+    soft('cream chair seat',cq(0,0,.46),(.49,.47,.085),linen,angle,radius=.035)
+    for x in (-.20,.20):
+        for y in (-.18,.18):
+            beam('Bedroom 3 photo chair leg',cq(x*1.08,y*1.08,0),cq(x,y,.44),.035,cream,group)
+        beam('Bedroom 3 photo chair back post',cq(x,.19,.38),cq(x,.22,1.02),.035,cream,group)
+        beam('Bedroom 3 photo chair stretcher',cq(x,-.18,.20),cq(x,.18,.20),.025,cream,group)
+    soft('chair crest rail',cq(0,.22,1.01),(.46,.045,.07),cream,angle)
+    for x in (-.15,-.075,0,.075,.15):
+        beam('Bedroom 3 photo chair spindle',cq(x,.19,.50),cq(x,.22,.97),.018,cream,group)
+
+    # Tall open walnut bookcase on the east wall, south of the bath approach.
+    shelf = Vector(pt((351,350),fz))
+    def sq(x,y,z):
+        return shelf+Vector((x,y,z))
+    soft('bookcase back',sq(.145,0,1.02),(.025,.91,1.98),panel)
+    for y in (-.445,.445):
+        soft('bookcase side',sq(0,y,1.02),(.32,.035,1.98))
+        soft('bookcase face stile',sq(-.17,y,1.02),(.055,.055,1.98))
+    for z in (.10,.48,.87,1.26,1.65,2.02):
+        soft('bookcase shelf',sq(0,0,z),(.33,.89,.03),panel)
+    soft('bookcase crown',sq(0,0,2.065),(.39,1.00,.065))
+    pages = material('Bedroom 3 book pages',(.72,.68,.56),.95)
+    for level,z in enumerate((.12,.50,.89,1.28)):
+        for i in range(7 if level%2 else 4):
+            y = -.36+i*.075
+            h = rng.uniform(.18,.29)
+            soft('book page block',sq(-.025,y,z+h/2),(.22,.045,h),pages,radius=.001)
+            soft('book spine',sq(-.14,y,z+h/2),(.015,.052,h+.006),
+                 quilt[(i+level)%len(quilt)],radius=.002)
+    # Small abstract carved figure on top, suggested by the reference photo.
+    turned('bookcase sculpture base',sq(0,0,2.10),[(0,.075),(.035,.075)],wood)
+    soft('carved figure body',sq(0,0,2.27),(.09,.08,.23),wood,radius=.025)
+    turned('carved figure head',sq(0,0,2.39),[(0,.035),(.04,.055),(.085,.03)],wood)
+    for y in (-.027,.027):
+        beam('Bedroom 3 photo sculpture leg',sq(0,y,2.13),sq(0,y,2.23),.025,wood,group)
+
+    # Wall clock beside the bathroom doorway (no wall or window changes).
+    clock = Vector(pt((381-80,228),1.96))
+    def disc(label,r,offset,mat):
+        vs = [tuple(clock+Vector((r*math.cos(2*math.pi*i/48),offset,
+                                  r*math.sin(2*math.pi*i/48)))) for i in range(48)]
+        mesh('Bedroom 3 photo clock '+label,vs,[tuple(range(48))],mat,group)
+    disc('dark rim',.145,0,dark)
+    disc('ivory face',.130,-.004,ceramic)
+    for i in range(12):
+        t = 2*math.pi*i/12
+        beam('Bedroom 3 photo clock tick',clock+Vector((.111*math.sin(t),-.008,.111*math.cos(t))),
+             clock+Vector((.122*math.sin(t),-.008,.122*math.cos(t))),.004,dark,group)
+    beam('Bedroom 3 photo clock hour hand',clock+Vector((0,-.012,0)),
+         clock+Vector((.055,-.012,.025)),.007,dark,group)
+    beam('Bedroom 3 photo clock minute hand',clock+Vector((0,-.013,0)),
+         clock+Vector((-.045,-.013,.085)),.006,dark,group)
+    # Photo-style white ceiling fan, entirely below the existing ceiling.
+    fan = Vector(pt((250,315),0))
+    turned('fan ceiling canopy',fan,[(3.07,.09),(3.17,.09)],cream)
+    beam('Bedroom 3 photo fan downrod',fan+Vector((0,0,2.86)),fan+Vector((0,0,3.10)),.035,cream,group)
+    turned('fan motor',fan,[(2.77,.10),(2.80,.14),(2.88,.14),(2.91,.09)],cream)
+    for i in range(5):
+        t = i*2*math.pi/5
+        soft('ceiling fan blade',fan+Vector((.37*math.cos(t),.37*math.sin(t),2.84)),
+             (.54,.14,.022),cream,t,radius=.02)
+    for i in range(3):
+        t = i*2*math.pi/3
+        turned('fan frosted light shade',fan+Vector((.10*math.cos(t),.10*math.sin(t),2.66)),
+                [(0,.06),(.04,.075),(.11,.035)],ceramic)
+
+    assert 267+.57/SCALE < 308  # Bed never crosses the bathroom door.
+    assert 350+.50/SCALE < 400  # Bookcase stops before the closet wall.
+    root['bedroom_3_furniture_reference'] = (
+        'Pool-bath-adjacent bedroom photo: walnut single bed, striped patchwork '
+        'quilt, dresser and lamp, cream spindle chair, walnut bookcase, clock '
+        'and white ceiling fan; dimensions and placement estimated'
+    )
+
+
 def main():
     """Manual Blender entry point; independent of house.py and its globals."""
     import bpy
@@ -377,7 +589,10 @@ def main():
     build_family_furniture(material=material,box=box,mesh=mesh,beam=beam,
                            pt=pt,root=root,SCALE=scale,fz=floor_z,
                            thick=wall_thickness,ceramic=ceramic,dark=dark)
-    print('Family-room furniture rebuilt; house geometry unchanged.')
+    build_pool_bedroom_furniture(material=material,box=box,mesh=mesh,
+                                 beam=beam,pt=pt,root=root,SCALE=scale,
+                                 fz=floor_z,dark=dark,ceramic=ceramic)
+    print('Family-room and Bedroom 3 furniture rebuilt; house geometry unchanged.')
 
 
 if __name__ == '__main__':
