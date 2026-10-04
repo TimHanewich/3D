@@ -976,6 +976,206 @@ def build_master_furniture(*, material, box, mesh, beam, pt, root,
     )
 
 
+def build_living_furniture(*, material, box, mesh, beam, pt, root,
+                          SCALE, fz, dark, ceramic):
+    """Entry living room photo; preserve house-owned media built-in."""
+    group = 'Interior furniture'
+    linen = material('Living sectional ivory linen',(.85,.82,.73),.96,.001)
+    cream = material('Living carved cream furniture',(.83,.75,.59),.48)
+    navy = material('Living navy textile',(.035,.10,.19),.95)
+    blue = material('Living turquoise pillows',(.025,.36,.52),.95)
+    pale = material('Living pale blue checks',(.42,.51,.57),.96)
+    wicker = material('Living wicker honey',(.40,.23,.08),.87,.001)
+    gold = material('Living lamp antique brass',(.44,.32,.10),.28)
+    gold.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .75
+    glass = material('Living table clear glass',(.83,.94,.91),.08)
+    shader = glass.node_tree.nodes.get('Principled BSDF')
+    shader.inputs['Transmission Weight'].default_value = 1.0
+    shader.inputs['IOR'].default_value = 1.45
+    shade = material('Living warm lampshade',(.96,.90,.76),.9)
+
+    def soft(label,p,size,mat=cream,angle=0,r=.008):
+        ob = box('Living photo '+label,p,size,mat,group,angle)
+        mod = ob.modifiers.new('Soft furniture edges','BEVEL')
+        mod.width = r
+        mod.segments = 5 if r > .03 else 3
+        return ob
+
+    def turned(label,p,profile,mat=cream,segments=40):
+        p = Vector(p)
+        vs,fs = [],[]
+        for z,r in profile:
+            for i in range(segments):
+                t = i*2*math.pi/segments
+                vs.append(tuple(p+Vector((r*math.cos(t),r*math.sin(t),z))))
+        for row in range(len(profile)-1):
+            for i in range(segments):
+                a,b = row*segments+i,row*segments+(i+1)%segments
+                fs.append((a,b,b+segments,a+segments))
+        fs += [tuple(reversed(range(segments))),
+               tuple(range((len(profile)-1)*segments,len(profile)*segments))]
+        ob = mesh('Living photo '+label,vs,fs,mat,group)
+        for face in ob.data.polygons:
+            if len(face.vertices) == 4:
+                face.use_smooth = True
+        return ob
+
+    # Float the sofa away from the east partition to create a keyboard bay.
+    # Move its tables equally west to preserve the seating arrangement.
+    # Local +X is south, +Y east; chaise is at the entry/south end.
+    seating_shift = .95  # Meters west; approximately 1.06 m behind sofa.
+    sofa_plan_x = 938-seating_shift/SCALE
+    base = Vector(pt((sofa_plan_x,650),fz))
+    angle = -math.pi/2
+    def q(x,y,z):
+        return base+Vector((y,-x,z))
+    def piece(label,x,y,z,size,mat=linen,r=.065):
+        return soft(label,q(x,y,z),size,mat,angle,r)
+    piece('sectional base',0,0,.25,(2.40,.94,.38))
+    piece('sectional upholstered back',0,.36,.70,(2.40,.23,.72))
+    for x in (-1.08,1.08):
+        piece('sectional rolled arm',x,0,.62,(.24,.96,.28),r=.11)
+    for i in range(3):
+        x = -.72+i*.72
+        piece('sectional seat cushion',x,-.08,.49,(.70,.70,.19))
+        ob = piece('loose back cushion',x,.23,.80,(.73,.23,.55))
+        ob.rotation_euler = (Matrix.Rotation(angle,4,'Z') @
+                             Matrix.Rotation(-.10,4,'X')).to_euler()
+        piece('sectional front skirt',x,-.466,.20,(.72,.027,.32),r=.008)
+    # Chaise joins the sofa seat without an intersecting second backrest.
+    piece('chaise extension base',.74,-.82,.25,(.89,.78,.38))
+    piece('chaise long cushion',.74,-.69,.49,(.89,1.15,.19),r=.08)
+    piece('chaise foot skirt',.74,-1.216,.20,(.88,.025,.32),r=.008)
+    for x in (.30,1.18):
+        piece('chaise side skirt',x,-.85,.20,(.025,.73,.32),r=.008)
+
+    def checks(label,origin,u,v,w,h):
+        origin,u,v = Vector(origin),Vector(u),Vector(v)
+        vs,fs,ids = [],[],[]
+        nx,ny = math.ceil(w/.045),math.ceil(h/.045)
+        for j in range(ny):
+            for i in range(nx):
+                start = len(vs)
+                for x,y in ((i,j),(i+1,j),(i+1,j+1),(i,j+1)):
+                    vs.append(tuple(origin+u*(-w/2+x*w/nx)+v*(-h/2+y*h/ny)))
+                fs.append(tuple(range(start,start+4)))
+                ids.append(0 if i%2 and j%2 else (1 if (i+j)%2 else 2))
+        ob = mesh('Living photo '+label,vs,fs,None,group)
+        for mat in (navy,pale,linen):
+            ob.data.materials.append(mat)
+        for face,index in zip(ob.data.polygons,ids):
+            face.material_index = index
+    for x in (-.82,-.13,.83):
+        piece('blue gingham pillow',x,.02,.79,(.39,.18,.40),pale,r=.06)
+        checks('pillow checks',q(x,-.078,.79),(0,-1,0),(0,0,1),.31,.32)
+    for x in (-.62,.10):
+        piece('turquoise accent pillow',x,.02,.80,(.35,.19,.36),blue,r=.065)
+    # Navy botanical pillow with small ivory leaves on its visible face.
+    piece('navy botanical pillow',.38,.02,.80,(.35,.18,.36),navy,r=.06)
+    for i in range(18):
+        x = .25+(i%3)*.11
+        z = .67+(i//3)*.05
+        piece('pillow botanical leaf',x,-.077,z,(.048,.004,.019),linen,r=.006)
+    for x in (-1.08,1.08):
+        checks('checked arm cover',q(x,0,.765),(0,-1,0),(1,0,0),.20,.77)
+
+    def table(label,p,w,d,h):
+        center = Vector(pt(p,fz))
+        def tq(x,y,z):
+            return center+Vector((x,y,z))
+        for x in (-w/2+.075,w/2-.075):
+            for y in (-d/2+.075,d/2-.075):
+                points = [tq(x*1.06,y*1.06,.025),tq(x*1.18,y*1.18,.08),
+                          tq(x*.90,y*.90,h*.48),tq(x,y,h-.09)]
+                for a,b in zip(points,points[1:]):
+                    beam('Living photo '+label+' curved carved leg',a,b,.055,cream,group)
+                soft(label+' knee carving',tq(x,y,h-.13),(.10,.10,.15),cream,r=.035)
+        for y in (-d/2+.035,d/2-.035):
+            soft(label+' carved apron',tq(0,y,h-.08),(w,.045,.12))
+        for x in (-w/2+.035,w/2-.035):
+            soft(label+' end apron',tq(x,0,h-.08),(.045,d,.12))
+        # Open frame under a genuinely transparent glass top.
+        for y in (-d/2+.028,d/2-.028):
+            soft(label+' top frame',tq(0,y,h-.012),(w,.055,.035))
+        for x in (-w/2+.028,w/2-.028):
+            soft(label+' top frame',tq(x,0,h-.012),(.055,d,.035))
+        soft(label+' glass top',tq(0,0,h+.014),(w+.025,d+.025,.025),glass,r=.005)
+        return center
+
+    coffee = table('coffee table',(841,620),.78,1.00,.45)
+    end = table('lamp end table',(929,736),.70,.70,.62)
+    # Basket beneath the lamp table, with batched woven-strip detail.
+    basket = end+Vector((0,0,.20))
+    soft('wicker basket body',basket,(.48,.48,.34),wicker,r=.025)
+    soft('wicker basket lid',basket+Vector((0,0,.185)),(.50,.50,.035),wicker)
+    vs,fs = [],[]
+    for axis in (0,1):
+        for side in (-1,1):
+            for i in range(22):
+                u = -.23+i*.022
+                for row in range(8):
+                    z = -.14+row*.038
+                    start = len(vs)
+                    for du,dz in ((0,0),(.015,0),(.015,.026),(0,.026)):
+                        offset = (u+du,side*.243,z+dz) if axis == 0 else (side*.243,u+du,z+dz)
+                        vs.append(tuple(basket+Vector(offset)))
+                    fs.append(tuple(range(start,start+4)))
+    mesh('Living photo basket woven strips',vs,fs,cream,group)
+
+    lamp = end+Vector((0,0,.65))
+    turned('lamp brass foot',lamp,[(0,.115),(.03,.115),(.06,.085)],gold)
+    turned('blue white porcelain lamp',lamp,[(.06,.08),(.10,.11),(.18,.13),
+            (.34,.12),(.42,.07),(.46,.045)],ceramic)
+    # Blue ceramic motifs distributed around the curved porcelain body.
+    for row in range(6):
+        z = .14+row*.045
+        radius = .125 if row < 4 else .105
+        for i in range(18):
+            t = i*2*math.pi/18+row*.12
+            soft('lamp blue ceramic motif',lamp+Vector((radius*math.cos(t),radius*math.sin(t),z)),
+                 (.025,.012,.035),navy,t+math.pi/2,r=.009)
+    turned('lamp neck',lamp,[(.46,.045),(.53,.023)],gold)
+    turned('flared ivory shade',lamp,[(.48,.31),(.54,.285),(.68,.225),(.83,.185),
+            (.92,.18),(.92,.173),(.83,.178),(.68,.218),(.54,.278),(.48,.303)],shade,64)
+    for i in range(8):
+        t = i*2*math.pi/8
+        beam('Living photo lampshade seam',lamp+Vector((.307*math.cos(t),.307*math.sin(t),.485)),
+             lamp+Vector((.18*math.cos(t),.18*math.sin(t),.92)),.003,linen,group)
+
+    # Three ivory candlesticks and a small decorative tray on coffee table.
+    for dx,dy,h in ((-.20,-.28,.31),(.19,.22,.23),(-.05,.07,.17)):
+        b = coffee+Vector((dx,dy,.48))
+        turned('coffee candlestick',b,[(0,.055),(.03,.055),(.06,.03),
+                (h-.05,.018),(h,.04)],cream)
+        turned('coffee pillar candle',b,[(h,.026),(h+.105,.026)],ceramic)
+    soft('coffee tray',coffee+Vector((.10,-.10,.49)),(.23,.28,.025),cream)
+
+    # Slim black electronic keyboard and stand behind the north sofa end.
+    piano = Vector(pt((938,558),fz))
+    soft('keyboard body',piano+Vector((0,0,.79)),(.38,1.05,.075),dark)
+    for i in range(30):
+        soft('keyboard ivory key',piano+Vector((-.07,-.49+i*.033,.833)),
+             (.18,.030,.018),ceramic,r=.001)
+        if i%7 not in (2,6):
+            soft('keyboard black key',piano+Vector((-.018,-.474+i*.033,.85)),
+                 (.10,.014,.025),dark,r=.001)
+    for side in (-1,1):
+        beam('Living photo keyboard X stand',piano+Vector((-.16,side*.39,.04)),
+             piano+Vector((.16,-side*.39,.75)),.026,dark,group)
+    soft('keyboard music rest',piano+Vector((.13,0,.99)),(.035,.53,.29),dark,r=.004)
+    # Existing house.py built-in and French door framing are deliberately
+    # not duplicated; photo ceiling/curtains are outside this furniture pass.
+    assert 938+.48/SCALE < 972-.115/(2*SCALE)
+    assert 736+.365/SCALE < 788  # End table clear of entry/gallery threshold.
+    assert 841-.41/SCALE > 680+.60/SCALE  # Clear route in front of built-in.
+    root['living_furniture_reference'] = (
+        'User entry-living-room photo: cream sectional with south chaise, '
+        'turquoise/navy/gingham pillows, carved glass-top coffee and end '
+        'tables, woven basket, blue-white porcelain lamp, candles and keyboard; '
+        'estimated dimensions; house built-in, doors and architecture unchanged'
+    )
+
+
 def main():
     """Manual Blender entry point; independent of house.py and its globals."""
     import bpy
@@ -1079,7 +1279,10 @@ def main():
     build_master_furniture(material=material,box=box,mesh=mesh,
                            beam=beam,pt=pt,root=root,SCALE=scale,
                            fz=floor_z,dark=dark,ceramic=ceramic)
-    print('Family-room and all three bedrooms rebuilt; house geometry unchanged.')
+    build_living_furniture(material=material,box=box,mesh=mesh,
+                          beam=beam,pt=pt,root=root,SCALE=scale,
+                          fz=floor_z,dark=dark,ceramic=ceramic)
+    print('Family room, living room and all three bedrooms rebuilt; house geometry unchanged.')
 
 
 if __name__ == '__main__':
