@@ -58,7 +58,9 @@
         <span><kbd>F</kbd> Fly / walk</span><span><kbd>R</kbd> Return to start</span>
         <span><kbd>Space</kbd> Fly up</span><span><kbd>C</kbd> Fly down</span>
       </div>
-      <button id="start" disabled>Loading…</button>
+      <p><label for="model-file">Attach a GLB scene</label><br><input id="model-file" type="file" accept=".glb" disabled style="margin-top: 10px; max-width: 100%;"></p>
+      <button id="start" disabled>Choose a GLB first</button>
+      <p class="note">Your file stays in this browser; it is not uploaded to a server. Use a self-contained GLB with embedded textures.</p>
       <p class="note">Keyboard and mouse required. Free exploration: walls do not block movement. Walk mode follows terrain, floors and stairs beneath your feet; fly mode lets you explore anywhere.</p>
     </section>
   </div>
@@ -69,14 +71,15 @@
     const modeLabel = document.querySelector('#mode');
     const crosshair = document.querySelector('#crosshair');
     const errorDetails = document.querySelector('#error-details');
-    const modelUrl = './scene.glb';
+    const fileInput = document.querySelector('#model-file');
+    let modelName = '(no file selected)';
     let phase = 'loading';
     let loadStage = 'Checking the page setup';
 
     // Keep the actual error visible, including HTTP details when the browser exposes them.
     function showError(error) {
       console.error('Explorer failed during: ' + loadStage, error);
-      const details = ['Stage: ' + loadStage, 'Model URL: ' + modelUrl];
+      const details = ['Stage: ' + loadStage, 'Selected file: ' + modelName];
       const seen = new Set();
       let current = error;
       while (current != null && !seen.has(current)) {
@@ -258,23 +261,102 @@
       const draco = new DRACOLoader().setDecoderPath(base + 'draco/gltf/');
       const ktx2 = new KTX2Loader().setTranscoderPath(base + 'basis/').detectSupport(renderer);
       const loader = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
-      let gltf;
-      loadStage = 'Loading or decoding scene.glb';
-      status.textContent = 'Loading scene.glb…';
-      try {
-        gltf = await loader.loadAsync(modelUrl, event => {
-          if (event.lengthComputable && event.total > 0) {
-            status.textContent = 'Loading scene… ' + Math.round(event.loaded / event.total * 100) + '%';
-          } else {
-            status.textContent = 'Loading scene… ' + (event.loaded / 1048576).toFixed(1) + ' MB received';
+      // Swap decoded GLB materials before the model's first render.
+      const USE_CHEAP_MATERIALS = true;
+      function swapToCheapMaterials(model) {
+        if (!USE_CHEAP_MATERIALS) return;
+        const cache = new Map();
+        function convert(old) {
+          if (!old) return old;
+          if (!cache.has(old)) {
+            const cheap = new THREE.MeshBasicMaterial({
+              name: old.name,
+              map: old.map || null,
+              // Keep the GLB's base-color tint, including textured materials.
+              color: old.color ? old.color.clone() : new THREE.Color(0xffffff),
+              alphaMap: old.alphaMap || null,
+              side: old.side,
+              transparent: old.transparent,
+              opacity: old.opacity,
+              alphaTest: old.alphaTest,
+              vertexColors: old.vertexColors,
+              depthTest: old.depthTest,
+              depthWrite: old.depthWrite,
+              blending: old.blending,
+              premultipliedAlpha: old.premultipliedAlpha,
+              polygonOffset: old.polygonOffset,
+              polygonOffsetFactor: old.polygonOffsetFactor,
+              polygonOffsetUnits: old.polygonOffsetUnits,
+              toneMapped: old.toneMapped,
+              wireframe: old.wireframe || false
+            });
+            cache.set(old, cheap);
+          }
+          return cache.get(old);
+        }
+        model.traverse(object => {
+          if (!object.isMesh) return;
+          object.material = Array.isArray(object.material)
+            ? object.material.map(convert)
+            : convert(object.material);
+        });
+        // Textures are shared with replacements; do not dispose them here.
+        for (const original of cache.keys()) original.dispose();
+        console.info('Cheap material swap:', cache.size, 'shared materials');
+      }
+      let activeModel = null;
+      let mixer = null;
+      function disposeModel(model) {
+        const resources = new Set();
+        model.traverse(object => {
+          if (object.geometry) resources.add(object.geometry);
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          for (const material of materials) {
+            if (!material) continue;
+            resources.add(material);
+            for (const value of Object.values(material)) if (value && value.isTexture) resources.add(value);
           }
         });
-      } finally {
-        draco.dispose();
-        ktx2.dispose();
+        for (const resource of resources) resource.dispose();
       }
+      async function loadFile(file) {
+      let gltf;
+      let pendingModel = null;
+      phase = 'loading';
+      if (controls.isLocked) controls.unlock();
+      keys.clear();
+      fileInput.disabled = true;
+      start.disabled = true;
+      start.textContent = 'Loading…';
+      errorDetails.hidden = true;
+      modelName = file.name;
+      modeLabel.textContent = 'Loading ' + modelName;
+      try {
+      if (!/\.glb$/i.test(file.name)) throw new Error('Please choose a .glb file.');
+      loadStage = 'Reading and decoding ' + modelName;
+      status.textContent = loadStage + '…';
+      const data = await file.arrayBuffer();
+      const header = new DataView(data);
+      if (data.byteLength < 12 || header.getUint32(0, true) !== 0x46546c67) {
+        throw new Error('This file is not a valid binary GLB.');
+      }
+      gltf = await loader.parseAsync(data, '');
       loadStage = 'Preparing the downloaded scene';
       const model = gltf.scene;
+      pendingModel = model;
+      loadStage = 'Swapping to lightweight scene materials';
+      status.textContent = loadStage + '…';
+      swapToCheapMaterials(model);
+      if (activeModel) {
+        if (mixer) { mixer.stopAllAction(); mixer.uncacheRoot(activeModel); }
+        scene.remove(activeModel);
+        disposeModel(activeModel);
+        activeModel = null;
+        mixer = null;
+      }
+      groundMeshes.length = 0;
+      groundCandidates.length = 0;
+      groundHits.length = 0;
       scene.add(model);
       model.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(model);
@@ -317,7 +399,12 @@
         groundLevel = bounds.min.y;
         spawn.set(center.x, groundLevel + eyeHeight, bounds.max.z + 5);
         lookTarget.set(center.x, groundLevel + 2, center.z);
-        // Unknown models have no named terrain; use a stable horizontal walk plane.
+        // For generic uploads, test upward-facing mesh surfaces as floors.
+        if (!groundMeshes.length) model.traverse(object => {
+          if (!object.isMesh || object.userData.walkable === false) return;
+          groundMeshes.push(object);
+          groundBounds.set(object, new THREE.Box3().setFromObject(object));
+        });
       }
       spawn.y = surfaceAt(spawn.x, spawn.z) + eyeHeight;
       sun.target.position.copy(center);
@@ -326,10 +413,33 @@
       reset();
       phase = 'ready';
       status.textContent = 'The scene is ready. Click below, then use WASD and your mouse to explore.';
-      start.textContent = 'Explore the home';
+      start.textContent = 'Explore the scene';
       start.disabled = false;
-      const mixer = gltf.animations.length ? new THREE.AnimationMixer(model) : null;
+      activeModel = model;
+      pendingModel = null;
+      mixer = gltf.animations.length ? new THREE.AnimationMixer(model) : null;
       if (mixer) gltf.animations.forEach(clip => mixer.clipAction(clip).play());
+
+      } catch (error) {
+        if (pendingModel) { scene.remove(pendingModel); disposeModel(pendingModel); }
+        showError(error);
+        start.textContent = 'Choose another GLB';
+        start.disabled = true;
+      } finally {
+        fileInput.disabled = false;
+        fileInput.value = '';
+      }
+      }
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        if (file) loadFile(file);
+      });
+      phase = 'waiting';
+      fileInput.disabled = false;
+      modeLabel.textContent = 'Choose a GLB scene';
+      status.textContent = 'Attach a GLB file, then click Explore to walk through it.';
+      start.textContent = 'Choose a GLB first';
+      camera.position.set(0, eyeHeight, 5);
 
       renderer.setAnimationLoop(() => {
         const now = performance.now();
