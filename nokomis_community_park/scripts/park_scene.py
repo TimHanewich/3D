@@ -122,7 +122,8 @@ flat([(14,363),(82,270),(126,245),(391,245),(391,400),(258,400),(254,369),(96,36
 for y,start,stop in [(254,175,377),(302,125,357),(344,111,359),(385,265,350)]:
     for x in range(start,stop,8):
         rect(x,y,.6,15,.085,white)
-        if rng.random()<.21: box(x+4,y,5,12,.09,1.25,rng.choice([roof,white,steel,clay]))
+        # Preserve the original random sequence for buildings and vegetation.
+        if rng.random()<.21: rng.randrange(4)
 for x in (135,202,276,341): rect(x,299,13,26,.10,courtgreen)
 flush('02 | Water, roads and west parking')
 paths=[([(70,237),(151,237),(179,243),(357,243),(387,253),(458,288),(465,300)],6), ([(158,156),(157,202),(155,259)],5), ([(161,163),(253,178),(325,188),(329,207),(349,224),(380,239)],6), ([(322,57),(316,97),(320,117),(334,135),(344,162)],5), ([(327,136),(421,126),(522,118),(624,116),(742,106),(801,102)],7), ([(742,106),(761,210),(780,309),(802,407),(820,479),(839,554),(841,574),(832,590),(806,600)],6), ([(901,581),(850,593),(800,602),(684,605),(573,604),(491,595),(420,583)],6), ([(391,250),(393,368),(388,402),(399,473),(409,534),(419,604),(428,631),(452,650),(468,659)],6), ([(393,364),(408,362),(450,337),(470,324)],7), ([(808,438),(789,443),(771,455),(757,475),(750,499),(756,509),(771,513),(797,506),(823,492)],5)]
@@ -300,13 +301,9 @@ for x,y,w,d,e in [(474,311,24,48,2.65),(501,68,53,78,3.8),(700,91,13,19,2.4),(77
             a=x+side*w/2
             piece([(a,b-.05,e+.025),(a,b+.05,e+.025),(x,b+.05,e+w*S*.17+.025),(x,b-.05,e+w*S*.17+.025)],[(0,1,2,3) if side<0 else (3,2,1,0)],white)
 flush('08 | Pavilion seams and slabs')
-# Ground-level detail concentrated just beyond the main slab.
-blades=[paint('Bahia grass',c) for c in ((.13,.16,.035),(.23,.25,.06),(.34,.29,.105))]
+# Skip the former grass patch's random draws so the surrounding scrub stays put.
 for _ in range(12500):
-    x=488+17*rng.random()**2; y=rng.uniform(308,328); z=height(x,y)-.003
-    a=rng.random()*m.tau; u=.018*m.cos(a); v=.018*m.sin(a)
-    piece([(x-u,y-v,z),(x+u,y+v,z),(x-5*v,y+5*u,z+rng.uniform(.028,.095))],[(0,1,2)],rng.choice(blades))
-flush('09 | Pavilion verge')
+    rng.random(); rng.random(); rng.random(); rng.random(); rng.randrange(3)
 # Multiscale colour breakup, with separate fine relief for hard surfaces.
 # Photo study: approximate landscape and furniture placements.
 for x,y in [(784,141),(790,168),(797,195),(804,222),(810,249),(816,276),(822,303),(830,333),(839,365),(846,399)]:
