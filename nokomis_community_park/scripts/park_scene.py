@@ -138,13 +138,13 @@ for i,(pts,w) in enumerate(paths):
             prev=edge
 flush('03 | Perimeter walks and pavilion spurs')
 
-def shelter(x,y,w,d,eave,closed=False,top=roof):
+def shelter(x,y,w,d,eave,closed=False,top=roof,sports=False):
     rect(x,y,w+4,d+4,.16,walk)
     if closed: box(x,y,w-3,d-3,.16,eave-.16,walk)
     else:
         for xx in (-w*.42,w*.42):
             for yy in (-d*.43,0,d*.43): box(x+xx,y+yy,.8,.8,.16,eave-.16,steel)
-        for yy in (-d*.25,d*.25):
+        for yy in (() if sports else (-d*.25,d*.25)):
             for dx in (-1,-.333,.333,1): box(x+dx,y+yy,.64,7,.85,.06,wood)
             for dx in (-2.5,2.5): box(x+dx,y+yy,1,7,.43,.1,wood)
             for dy in (-2,2):
@@ -154,7 +154,7 @@ def shelter(x,y,w,d,eave,closed=False,top=roof):
                     piece(verts,[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)],wood)
     p=[(x-w/2,y+d/2,eave),(x+w/2,y+d/2,eave),(x+w/2,y-d/2,eave),(x-w/2,y-d/2,eave),(x,y+d/2,eave+w*S*.17),(x,y-d/2,eave+w*S*.17)]
     piece(p,[(0,4,5,3),(4,1,2,5),(0,1,4),(3,5,2)],top)
-shelter(474,311,24,48,2.65); shelter(501,68,53,78,3.8); shelter(700,91,13,19,2.4); shelter(779,486,17,22,2.5)
+shelter(474,311,24,48,2.65); shelter(501,68,53,78,3.8, sports=True); shelter(700,91,13,19,2.4); shelter(779,486,17,22,2.5)
 shelter(155,138,78,80,4,True); shelter(346,184,31,35,2.8,True)
 for x,y in [(894,16),(947,75),(955,170),(940,242),(944,315),(1004,414),(1085,133),(1110,194),(1132,333),(1210,119),(1238,217)]: shelter(x,y,35,43,3,True,rng.choice([roof,clay,white]))
 flush('04 | Picnic shelters, park buildings and neighborhood')
@@ -303,6 +303,80 @@ for a,b,c,d in [(279,158,377,164),(377,164,406,127),(406,127,493,134),(544,144,6
         if j%4==0: tree(x,y,rng.uniform(5,10),rng.uniform(10,17))
 for y in range(-350,-32,17): tree(800+.205*y,y,rng.uniform(6,11),rng.uniform(12,19))
 flush('15 | Northern meadow, windbreak and roadside grove')
+
+# Walk-through study. Fence runs estimated from slab corners and scrub line.
+black=paint('Vinyl coated wire',(.018,.024,.022))
+zinc=paint('Galvanized wire',(.42,.48,.45))
+red=paint('Safety red',(.72,.035,.015))
+def fence(a,b,h,mat):
+    x,y=a; dx=b[0]-x; dy=b[1]-y; length=m.hypot(dx,dy)
+    def at(t,z): return (x+dx*t/length,y+dy*t/length,z)
+    bays=m.ceil(length*S/3)
+    for i in range(bays+1):
+        u,v,_=at(length*i/bays,0); box(u,v,.21,.21,0,h+.05,mat)
+    # Open diamond lattice, clipped to the rails. One quad per diagonal.
+    def wire(t,z,u,w,r):
+        piece([at(t,z-r),at(u,w-r),at(u,w+r),at(t,z+r)],[(0,1,2,3)],mat)
+    for z in (.15,h): wire(0,z,length,z,.024)
+    rise=(h-.15)/S
+    for i in range(-m.ceil(rise/.45),m.ceil(length/.45)):
+        t=i*.45; lo=max(0,t); hi=min(length,t+rise)
+        if hi<=lo: continue
+        for z,k in ((.15,S),(h,-S)):
+            wire(lo,z+k*(lo-t),hi,z+k*(hi-t),.003)
+def enclosure(corners):
+    for a,b in zip(corners,corners[1:]+corners[:1]): fence(a,b,3.1,black)
+enclosure([(228,-27),(326,-17),(316,81),(218,71)])
+enclosure([(373,-69),(469,-60),(457,54),(361,45)])
+enclosure([(396,56),(459,62),(453,120),(390,114)])
+for x,y in [(463,0),(456,91),(321,32)]:
+    for side in (-1,1): box(x-.2*side,y+2*side,.25,.25,.13,2.35,black)
+    for z in (.18,2.45): box(x,y,.32,4.3,z,.06,black)
+    box(x+.25,y+1.75,1,.28,1.1,.08,zinc)
+flush('16 | Black court enclosures and gate frames')
+for run in [[(237,-156),(361,-148),(397,-197),(516,-187)],[(563,-172),(563,-161),(701,-156),(707,-210)]]:
+    for a,b in zip(run,run[1:]): fence(a,b,1.95,zinc)
+box(628,-182,7,4,0,1.35,blue); box(628,-182,7.3,4.2,1.35,.12,black)
+for z,w,h in [(0,.85,.12),(.12,.54,.53),(.65,.73,.1),(.75,.42,.08)]: box(339,-145,w,w,z,h,red)
+box(339,-145,1.1,.4,.45,.14,red)
+flush('17 | North boundary, blue bin and hydrant')
+
+# Covered basketball floor; keep seating outside the sidelines.
+rect(501,68,44,76,.17,courtgreen)
+for x in (481,521): rect(x,68,.16,72,.18,white)
+for y in (32,68,104): rect(501,y,40,.16,.18,white)
+def ring(x,y,r,z,width,mat):
+    strip([(x+r*m.cos(i*m.tau/48),y+r*m.sin(i*m.tau/48)) for i in range(49)],width,z,mat)
+ring(501,68,5,.18,.16,white)
+for s in (-1,1):
+    y=68+32*s
+    box(501,y,5.6,.18,3.04,1.06,white); box(501,y,.3,.3,4.1,.58,steel)
+    ring(501,y-.85*s,.72,3.22,.09,red)
+    for x in (495,507): rect(x,68+28*s,.16,16,.18,white)
+    rect(501,68+20*s,12,.16,.18,white); ring(501,68+20*s,6,.18,.16,white)
+for x in (478.74,523.26):
+    for y in (51,85): box(x,y,.8,.8,.16,3.42,steel)
+    for y in (34.46,68,101.54): box(x+(.56 if x>501 else -.56),y,.29,.29,.16,3.65,white)
+box(531,80,2.5,7,.88,.08,wood)
+for s in (-1,1):
+    box(531+2*s,80,.9,7,.58,.08,wood)
+    box(527,89+2*s,.25,.25,.16,.82,zinc)
+    for y in (78,82):
+        limb((531+2*s,y,.16),(531+.6*s,y,.89),.065,.065)
+        box(531,y,5,.3,.49,.09,wood)
+box(526.4,89,1.4,6,.57,.07,zinc); box(527,89,.2,6,.74,.25,zinc)
+flush('18 | Covered basketball court and picnic seating')
+for x,y,h in [(492,-37,12),(495,-35,8),(499,-36,13),(502,-34,11)]:
+    limb((x,y,0),(x+1,y,h),.23,.095)
+    if h==8:
+        for j in range(28):
+            a=j*2.4; u=m.cos(a); v=m.sin(a)
+            piece([(x+1,y,h),(x+1+3*u-v,y+3*v+u,h+.7),(x+1+6*u,y+6*v,h+rng.uniform(-2,1)),(x+1+3*u+v,y+3*v-u,h+.7)],[(0,1,2,3)],leaves[j%4])
+    else:
+        for j in range(7):
+            a=j*2.4; p=(x+1+7*m.cos(a),y+7*m.sin(a),h-3+j*.5)
+            limb((x+.7,y,p[2]-1.4),p,.09,.035); crown(*p,4.6,leaves[0])
+flush('19 | Court-side pine and palm cluster')
 for idx,scale,rough in [(shell,45,.95),(wood,6,.88),(grass,.42,.88),(water,2.2,.22),(road,18,.86),(walk,12,.77),(roof,5,.38)]+[(i,1.8,.81) for i in leaves]:
     mat=materials[idx]; mat.use_nodes=True; nt=mat.node_tree; add=nt.nodes.new; link=nt.links.new
     shader=nt.nodes.get('Principled BSDF'); shader.inputs['Roughness'].default_value=rough
