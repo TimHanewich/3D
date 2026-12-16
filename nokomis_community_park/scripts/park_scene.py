@@ -18,6 +18,11 @@ materials = []
 def paint(name, rgb):
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*rgb, 1)
+    # glTF exports the Principled shader inputs, not the viewport swatch.
+    mat.use_nodes = True
+    shader = mat.node_tree.nodes.get('Principled BSDF')
+    shader.inputs['Base Color'].default_value = mat.diffuse_color
+    shader.inputs['Roughness'].default_value = .8
     materials.append(mat)
     return len(materials)-1
 
@@ -104,10 +109,10 @@ for j in range(len(ys)-1):
     for i in range(n-1):
         k=j*n+i; F.append((k,k+n,k+n+1,k+1)); I.append(grass)
 ground=flush('01 | Lawn and shallow swale'); attr=ground.data.color_attributes.new(name='Turf',type='FLOAT_COLOR',domain='POINT'); attr.data.foreach_set('color',colors)
-mat=materials[grass]; mat.use_nodes=True; nodes=mat.node_tree.nodes; links=mat.node_tree.links
-vc=nodes.new('ShaderNodeVertexColor'); vc.layer_name='Turf'; bs=nodes.get('Principled BSDF'); links.new(vc.outputs['Color'],bs.inputs['Base Color'])
-noise=nodes.new('ShaderNodeTexNoise'); tex=nodes.new('ShaderNodeTexCoord'); links.new(tex.outputs['Object'],noise.inputs['Vector']); noise.inputs['Scale'].default_value=8
-bump=nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value=.15; bump.inputs['Distance'].default_value=.035; links.new(noise.outputs['Fac'],bump.inputs['Height']); links.new(bump.outputs['Normal'],bs.inputs['Normal'])
+# A direct color attribute keeps the lawn variation exportable as glTF vertex colors.
+nodes=materials[grass].node_tree.nodes; links=materials[grass].node_tree.links
+vc=nodes.new('ShaderNodeVertexColor'); vc.layer_name='Turf'
+links.new(vc.outputs['Color'],nodes.get('Principled BSDF').inputs['Base Color'])
 
 flat([(958,732),(962,620),(975,552),(1005,502),(1050,464),(1115,433),(1200,404),(1320,380),(1320,732)],.025,water)
 strip([(774,-36),(801,104),(836,281),(875,463),(903,588),(935,732)],13,.05,road)
@@ -431,21 +436,10 @@ for x,y,h in [(492,-37,12),(495,-35,8),(499,-36,13),(502,-34,11)]:
             a=j*2.4; p=(x+1+7*m.cos(a),y+7*m.sin(a),h-3+j*.5)
             limb((x+.7,y,p[2]-1.4),p,.09,.035); crown(*p,4.6,leaves[0])
 flush('19 | Court-side pine and palm cluster')
-for idx,scale,rough in [(bark,10,.94),(shell,45,.95),(wood,6,.88),(grass,.42,.88),(water,2.2,.22),(road,18,.86),(walk,12,.77),(roof,5,.38)]+[(i,1.8,.81) for i in leaves]:
-    mat=materials[idx]; mat.use_nodes=True; nt=mat.node_tree; add=nt.nodes.new; link=nt.links.new
-    shader=nt.nodes.get('Principled BSDF'); shader.inputs['Roughness'].default_value=rough
-    coord=add('ShaderNodeTexCoord'); grain=add('ShaderNodeTexNoise'); grain.inputs['Scale'].default_value=scale; grain.inputs['Detail'].default_value=5
-    link(coord.outputs['Object'],grain.inputs['Vector'])
-    mix=add('ShaderNodeMixRGB'); mix.blend_type='MULTIPLY'; mix.inputs[0].default_value=.76
-    if idx==grass: link(vc.outputs['Color'],mix.inputs[1])
-    else: mix.inputs[1].default_value=mat.diffuse_color
-    ramp=add('ShaderNodeValToRGB'); lo,hi=ramp.color_ramp.elements; lo.position=.29; hi.position=.71
-    lo.color=(.33,.42,.18,1) if idx==grass else (.36,.39,.42,1)
-    hi.color=(1,.86,.59,1) if idx==grass else (1,1,1,1)
-    link(grain.outputs['Fac'],ramp.inputs[0]); link(ramp.outputs[0],mix.inputs[2]); link(mix.outputs[0],shader.inputs['Base Color'])
-    if idx!=grass:
-        relief=add('ShaderNodeBump'); relief.inputs['Strength'].default_value=.28; relief.inputs['Distance'].default_value=.055 if idx==water else .012
-        link(grain.outputs['Fac'],relief.inputs['Height']); link(relief.outputs[0],shader.inputs['Normal'])
+# Keep surface roughness as a plain value that glTF can export.
+for idx,rough in [(bark,.94),(shell,.95),(wood,.88),(grass,.88),(water,.22),(road,.86),(walk,.77),(roof,.38)]+[(i,.81) for i in leaves]:
+    shader=materials[idx].node_tree.nodes.get('Principled BSDF')
+    shader.inputs['Roughness'].default_value=rough
 world=bpy.data.worlds.new('Coastal daylight'); scene.world=world; world.use_nodes=True
 bg=world.node_tree.nodes.get('Background'); bg.inputs[0].default_value=(.53,.70,.90,1); bg.inputs[1].default_value=.65
 light=bpy.data.lights.new('Late morning','SUN'); light.energy=3; light.angle=m.radians(5)
