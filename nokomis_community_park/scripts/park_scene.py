@@ -142,6 +142,11 @@ for i,(pts,w) in enumerate(paths):
                 edge.append((u,v,height(u,v)+.035))
             if prev: piece(prev+edge,[(0,1,3,2)],shell)
             prev=edge
+# Fitness pavilion: 1.6 m concrete spur from the angled walk to the slab.
+# Match the south edge of the 7 px walk and rise gently to the apron.
+def walk_edge(x): return 118-(x-522)/51+3.5*m.hypot(1,1/51)
+piece([(578.5,140,.159),(583.5,140,.159),
+       (583.5,walk_edge(583.5),.12),(578.5,walk_edge(578.5),.12)],[(0,1,2,3)],walk)
 flush('03 | Perimeter walks and pavilion spurs')
 
 def shelter(x,y,w,d,eave,closed=False,top=roof,sports=False,single=False):
