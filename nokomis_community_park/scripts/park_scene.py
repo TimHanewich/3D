@@ -75,13 +75,18 @@ def strip(pts,width,z,mat):
 def gauss(x,y,a,b,w,d): return m.exp(-((x-a)/w)**2-((y-b)/d)**2)
 def height(x,y):
     # Broad, nearly level basin with a distinct mown bank.
-    return -.62*m.exp(-((x-665)/101)**4-((y-396)/55)**4)
-xs=list(range(-40,1321,8)); ys=list(range(-36,733,8)); colors=[]
+    u=(x-665)/101; v=(y-396+4*m.sin(x*.055))/55
+    t=max(0,min(1,(1.07-(u**4+v**4)**.25)/.35))
+    bank=sum(gauss(x,y,a,b,19,12) for a,b in [(573,395),(579,451),(680,451),(735,449)])
+    return -.88*t*t*(3-2*t)+.23*bank
+xs=list(range(-40,1321,3)); ys=list(range(-36,733,3)); colors=[]
+turf_rng=random.Random(342)
 for y in ys:
     for x in xs:
         V.append(point(x,y,height(x,y)))
         dry=gauss(x,y,680,397,106,63); fleck=.022*m.sin(.048*x+.4*m.sin(.05*y))+.012*rng.uniform(-1,1)
-        colors.extend((.215+.19*dry+fleck,.265+.072*dry+fleck,.087+.082*dry+fleck,1))
+        wet=max(0,-height(x,y)); bare=max(0,turf_rng.random()-.72)*(1+dry)
+        colors.extend((.36-.17*wet+fleck+bare*.4,.34-.045*wet+fleck+bare*.26,.14-.07*wet+bare*.42,1))
 n=len(xs)
 for j in range(len(ys)-1):
     for i in range(n-1):
@@ -104,7 +109,22 @@ for y,start,stop in [(254,175,377),(302,125,357),(344,111,359),(385,265,350)]:
 for x in (135,202,276,341): rect(x,299,13,26,.10,courtgreen)
 flush('02 | Water, roads and west parking')
 paths=[([(70,237),(151,237),(179,243),(357,243),(387,253),(458,288),(465,300)],6), ([(158,156),(157,202),(155,259)],5), ([(161,163),(253,178),(325,188),(329,207),(349,224),(380,239)],6), ([(322,57),(316,97),(320,117),(334,135),(344,162)],5), ([(327,136),(421,126),(522,118),(624,116),(742,106),(801,102)],7), ([(742,106),(761,210),(780,309),(802,407),(820,479),(839,554),(841,574),(832,590),(806,600)],6), ([(901,581),(850,593),(800,602),(684,605),(573,604),(491,595),(420,583)],6), ([(391,250),(393,368),(388,402),(399,473),(409,534),(419,604),(428,631),(452,650),(468,659)],6), ([(393,364),(408,362),(450,337),(470,324)],7), ([(808,438),(789,443),(771,455),(757,475),(750,499),(756,509),(771,513),(797,506),(823,492)],5)]
-for pts,w in paths: strip(pts,w,.12,walk)
+shell=paint('Compacted shell',(.78,.72,.61))
+for i,(pts,w) in enumerate(paths):
+    if i not in (5,6,7,9):
+        strip(pts,w,.12,walk); continue
+    prev=None
+    for (x,y),(a,b) in zip(pts,pts[1:]):
+        L=m.hypot(a-x,b-y); count=m.ceil(L/2)
+        for j in range(0 if prev is None else 1,count+1):
+            p=x+(a-x)*j/count; q=y+(b-y)*j/count
+            edge=[]
+            for side in (-1,1):
+                k=side*(w*.5+turf_rng.uniform(-.28,.28))/L
+                u=p+(y-b)*k; v=q+(a-x)*k
+                edge.append((u,v,height(u,v)+.035))
+            if prev: piece(prev+edge,[(0,1,3,2)],shell)
+            prev=edge
 flush('03 | Perimeter walks and pavilion spurs')
 
 def shelter(x,y,w,d,eave,closed=False,top=roof):
@@ -114,9 +134,13 @@ def shelter(x,y,w,d,eave,closed=False,top=roof):
         for xx in (-w*.42,w*.42):
             for yy in (-d*.43,0,d*.43): box(x+xx,y+yy,.8,.8,.16,eave-.16,steel)
         for yy in (-d*.25,d*.25):
-            box(x,y+yy,3,7,.76,.11,wood)
+            for dx in (-1,-.333,.333,1): box(x+dx,y+yy,.64,7,.85,.06,wood)
             for dx in (-2.5,2.5): box(x+dx,y+yy,1,7,.43,.1,wood)
-            for dy in (-2,2): box(x,y+yy+dy,4,.8,.16,.60,steel)
+            for dy in (-2,2):
+                b=y+yy+dy; box(x,b,6,.32,.34,.09,wood); box(x,b,2.8,.32,.76,.09,wood)
+                for side in (-1,1):
+                    verts=[(x+side*d+u,b+v,z) for d,z in [(2,.16),(.75,.78)] for u,v in [(-.2,.15),(.2,.15),(.2,-.15),(-.2,-.15)]]
+                    piece(verts,[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)],wood)
     p=[(x-w/2,y+d/2,eave),(x+w/2,y+d/2,eave),(x+w/2,y-d/2,eave),(x-w/2,y-d/2,eave),(x,y+d/2,eave+w*S*.17),(x,y-d/2,eave+w*S*.17)]
     piece(p,[(0,4,5,3),(4,1,2,5),(0,1,4),(3,5,2)],top)
 shelter(474,311,24,48,2.65); shelter(501,68,53,78,3.8); shelter(700,91,13,19,2.4); shelter(779,486,17,22,2.5)
@@ -203,7 +227,32 @@ for _ in range(12500):
     piece([(x-u,y-v,z),(x+u,y+v,z),(x-5*v,y+5*u,z+rng.uniform(.028,.095))],[(0,1,2)],rng.choice(blades))
 flush('09 | Pavilion verge')
 # Multiscale colour breakup, with separate fine relief for hard surfaces.
-for idx,scale,rough in [(grass,.42,.88),(water,2.2,.22),(road,18,.86),(walk,12,.77),(roof,5,.38)]+[(i,1.8,.81) for i in leaves]:
+# Photo study: approximate landscape and furniture placements.
+for x,y in [(784,141),(790,168),(797,195),(804,222),(810,249),(816,276),(822,303),(830,333),(839,365),(846,399)]:
+    for j in range(8):
+        crown(x+rng.uniform(-5,6),y+rng.uniform(-14,14),1.1,rng.uniform(4,7),rng.choice(leaves))
+for x,y in [(761,89),(769,97),(775,87),(781,100),(789,92),(803,184),(817,258),(835,340),(845,397)]:
+    h=rng.uniform(4,7); limb((x,y,0),(x+1,y,h),.26,.18)
+    for j in range(24):
+        a=j*2.4; u=m.cos(a); v=m.sin(a); dz=rng.uniform(-1.8,1.6)
+        piece([(x+1,y,h),(x+1+4*u-v,y+4*v+u,h+.6+dz*.45),(x+1+7*u,y+7*v,h+dz),(x+1+4*u+v,y+4*v-u,h+.6+dz*.45)],[(0,1,2,3)],rng.choice(leaves))
+for x,y in [(756,226),(762,260),(770,296),(777,330),(785,365),(793,400)]:
+    z=height(x,y); limb((x,y,z),(x,y,z+2.5),.055,.025); crown(x,y,z+2.45,2.8,leaves[2])
+flush('10 | Palms, scrub and young trees')
+for j in range(21):
+    y=394+j*8; x=396+(y-394)*.14
+    box(x,y,.42,.42,0,1,wood)
+    if j<20:
+        for z in (.25,.72):
+            for k in range(8): box(x+.14*(k+.5),y+k+.5,.22,1.04,z,.14,wood)
+flush('11 | Two-rail timber fence')
+for y in (134,154):
+    for x in (602,606): box(x,y,.3,.3,0,2.6,steel)
+    for j in range(7): box(604,y,4,.16,.42+j*.32,.045,steel)
+for x in (680,685): box(x,123,.46,.46,0,2.15,wood)
+box(682.5,123,5,.45,.85,1.2,wood); box(682.5,123.25,4.5,.12,.95,1,blue); box(682.5,123,6,2,2.15,.1,roof)
+flush('12 | Fitness ladders and trail board')
+for idx,scale,rough in [(shell,45,.95),(wood,6,.88),(grass,.42,.88),(water,2.2,.22),(road,18,.86),(walk,12,.77),(roof,5,.38)]+[(i,1.8,.81) for i in leaves]:
     mat=materials[idx]; mat.use_nodes=True; nt=mat.node_tree; add=nt.nodes.new; link=nt.links.new
     shader=nt.nodes.get('Principled BSDF'); shader.inputs['Roughness'].default_value=rough
     coord=add('ShaderNodeTexCoord'); grain=add('ShaderNodeTexNoise'); grain.inputs['Scale'].default_value=scale; grain.inputs['Detail'].default_value=5
