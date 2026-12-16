@@ -144,13 +144,13 @@ for i,(pts,w) in enumerate(paths):
             prev=edge
 flush('03 | Perimeter walks and pavilion spurs')
 
-def shelter(x,y,w,d,eave,closed=False,top=roof,sports=False):
+def shelter(x,y,w,d,eave,closed=False,top=roof,sports=False,single=False):
     rect(x,y,w+4,d+4,.16,walk)
     if closed: box(x,y,w-3,d-3,.16,eave-.16,walk)
     else:
         for xx in (-w*.42,w*.42):
-            for yy in (-d*.43,0,d*.43): box(x+xx,y+yy,.8,.8,.16,eave-.16,steel)
-        for yy in (() if sports else (-d*.25,d*.25)):
+            for yy in ((-d*.43,d*.43) if single else (-d*.43,0,d*.43)): box(x+xx,y+yy,.8,.8,.16,eave-.16,wood if single else steel)
+        for yy in (() if sports else (0,) if single else (-d*.25,d*.25)):
             for dx in (-1,-.333,.333,1): box(x+dx,y+yy,.64,7,.85,.06,wood)
             for dx in (-2.5,2.5): box(x+dx,y+yy,1,7,.43,.1,wood)
             for dy in (-2,2):
@@ -159,7 +159,27 @@ def shelter(x,y,w,d,eave,closed=False,top=roof,sports=False):
                     verts=[(x+side*d+u,b+v,z) for d,z in [(2,.16),(.75,.78)] for u,v in [(-.2,.15),(.2,.15),(.2,-.15),(-.2,-.15)]]
                     piece(verts,[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)],wood)
     p=[(x-w/2,y+d/2,eave),(x+w/2,y+d/2,eave),(x+w/2,y-d/2,eave),(x-w/2,y-d/2,eave),(x,y+d/2,eave+w*S*.17),(x,y-d/2,eave+w*S*.17)]
-    piece(p,[(0,4,5,3),(4,1,2,5),(0,1,4),(3,5,2)],top)
+    slopes=[(0,4,5,3),(4,1,2,5)]
+    if not single:
+        piece(p,slopes+[(0,1,4),(3,5,2)],top)
+        return
+    # GoPro view from the slab: open gables, timber decking and exposed rafters.
+    piece(p,slopes,top)
+    ridge=eave+w*S*.17
+    def pitched(a,b,za,zb,cy,depth,thick):
+        verts=[(u,cy+off,z-drop) for drop in (thick,0) for u,off,z in
+               [(a,depth/2,za),(b,depth/2,zb),(b,-depth/2,zb),(a,-depth/2,za)]]
+        piece(verts,[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)],wood)
+    for a,b,za,zb in [(x-w/2,x,eave,ridge),(x,x+w/2,ridge,eave)]:
+        pitched(a,b,za-.01,zb-.01,y,d,.045)
+        for j in range(9):
+            pitched(a,b,za-.055,zb-.055,y+(d-.24)*(j/8-.5),.24,.14)
+    box(x,y,.32,d,ridge-.29,.23,wood)
+    for side in (-1,1):
+        box(x+side*w*.42,y,.55,d,eave-.22,.17,wood)
+        box(x,y+side*d*.43,w-.6,.42,eave-.24,.18,wood)
+fitness_pavilion=(581,152,13,14,2.4)  # West of the workout bars
+shelter(*fitness_pavilion,single=True)
 shelter(474,311,24,48,2.65); shelter(501,68,53,78,3.8, sports=True); shelter(700,91,13,19,2.4); shelter(779,486,17,22,2.5)
 shelter(155,138,78,80,4,True); shelter(346,184,31,35,2.8,True)
 for x,y in [(894,16),(947,75),(955,170),(940,242),(944,315),(1004,414),(1085,133),(1110,194),(1132,333),(1210,119),(1238,217)]: shelter(x,y,35,43,3,True,rng.choice([roof,clay,white]))
@@ -179,10 +199,8 @@ rect(311,456,108,107,.07,soil)
 for x in range(268,359,13):
     for y in range(413,506,15):
         box(x,y,9,11,.08,.23,wood); rect(x,y,7.5,9.5,.32,rng.choice([soil]+leaves))
-rect(622,144,43,34,.10,sand)
-for x in (609,620,631):
-    for y in (138,149): box(x,y,.8,.8,.12,2.15,steel)
-    box(x,143.5,.7,12,2.22,.08,steel)
+mulch=paint('Fitness wood chips',(.235,.145,.085))
+rect(622,144,43,34,.10,mulch)
 flush('05 | Courts, garden plots and workout bars')
 
 # Low-poly branching silhouettes; leave the central flight lawn unobstructed.
@@ -268,7 +286,7 @@ for j in range(110):
     tree(x,y-rng.uniform(1,21),rng.uniform(3,6),rng.uniform(8,16))
 flush('07 | Southern inlet, launch and shoreline scrub')
 # Ribbed pavilion roofs and extended concrete aprons.
-for x,y,w,d,e in [(474,311,24,48,2.65),(501,68,53,78,3.8),(700,91,13,19,2.4),(779,486,17,22,2.5)]:
+for x,y,w,d,e in [(474,311,24,48,2.65),(501,68,53,78,3.8),(700,91,13,19,2.4),(779,486,17,22,2.5),fitness_pavilion]:
     box(x,y,w+4,d+10,-.02,.179,walk)
     box(x,y,.45,d,e+w*S*.17,.065,white)
     for j in range(int(d)):
@@ -304,9 +322,52 @@ for j in range(21):
         for z in (.25,.72):
             for k in range(8): box(x+.14*(k+.5),y+k+.5,.22,1.04,z,.14,wood)
 flush('11 | Two-rail timber fence')
-for y in (134,154):
-    for x in (602,606): box(x,y,.3,.3,0,2.6,steel)
-    for j in range(7): box(604,y,4,.16,.42+j*.32,.045,steel)
+# GoPro study, facing the north path. Dimensions and spacing estimated.
+def tube(p,q,r,mat=steel):
+    a,b=Vector(point(*p)),Vector(point(*q)); axis=(b-a).normalized()
+    u=axis.orthogonal().normalized(); v=axis.cross(u); k=len(V)
+    for ctr in (a,b):
+        for i in range(10):
+            t=i*m.tau/10; V.append(tuple(ctr+r*(m.cos(t)*u+m.sin(t)*v)))
+    faces=[tuple(reversed(range(10))),tuple(range(10,20))]
+    for i in range(10):
+        j=(i+1)%10; faces.append((i,j,j+10,i+10))
+    F.extend(tuple(k+i for i in face) for face in faces); I.extend([mat]*len(faces))
+def upright(x,y,h):
+    tube((x,y,.10),(x,y,h),.064)
+    tube((x,y,h-.075),(x,y,h+.01),.069)
+# Overhead monkey bars and lower parallel rails.
+for x in (606,610):
+    for y in (130,141): upright(x,y,2.68)
+    tube((x,130,2.30),(x,141,2.30),.036)
+    for y in (147,156): upright(x,y,1.16)
+    tube((x,147,1.16),(x,156,1.16),.036)
+for j in range(11):
+    y=130+j*1.1; tube((606,y,2.30),(610,y,2.30),.023)
+# Upright ladder, stepped pull-up bars and low stretch rails.
+for x in (619,622): upright(x,142,2.73)
+for j in range(8):
+    z=.42+j*.29; tube((619,142,z),(622,142,z),.021)
+for x in (630,635,640): upright(x,138,2.81)
+for x,z in [(630,1.78),(635,2.38),(635,1.02)]:
+    tube((x,138,z),(x+5,138,z),.024)
+for x,h in [(615,1.12),(620,.83),(625,.58)]:
+    for xx in (x,x+4): upright(xx,130,h)
+    tube((x,130,h-.15),(x+4,130,h-.15),.026)
+# Three pale instruction panels with simplified printed graphics.
+ink=paint('Fitness panel print',(.03,.045,.065))
+for x,y in [(624,155),(630,153),(636,155)]:
+    for xx in (x-2,x+2): upright(xx,y,1.67)
+    box(x,y,4,.12,.43,1.14,white)
+    box(x,y+.07,2.95,.03,1.45,.045,ink)
+    for j in range(5):
+        z=.54+j*.18; box(x-1.32,y+.07,.39,.03,z,.105,ink)
+        for k in range(2): box(x+.28,y+.07,2.25-.48*k,.03,z+.07*k,.016,ink)
+# Timber bench alongside the path, facing the meadow.
+for x in (604,609):
+    box(x,121,.5,1.3,0,.46,wood); box(x,121.7,.35,.35,.35,.66,wood)
+box(606.5,121,6.5,1.35,.46,.08,wood)
+for z in (.64,.83): box(606.5,121.55,6.5,.23,z,.17,wood)
 for x in (680,685): box(x,123,.46,.46,0,2.15,wood)
 box(682.5,123,5,.45,.85,1.2,wood); box(682.5,123.25,4.5,.12,.95,1,blue); box(682.5,123,6,2,2.15,.1,roof)
 flush('12 | Fitness ladders and trail board')
