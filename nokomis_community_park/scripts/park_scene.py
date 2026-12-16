@@ -97,7 +97,8 @@ for y in ys:
         V.append(point(x,y,height(x,y)))
         dry=gauss(x,y,680,397,106,63); fleck=.022*m.sin(.048*x+.4*m.sin(.05*y))+.012*rng.uniform(-1,1)
         wet=max(0,-height(x,y)); bare=max(0,turf_rng.random()-.72)*(1+dry)
-        colors.extend((.36-.17*wet+fleck+bare*.4,.34-.045*wet+fleck+bare*.26,.14-.07*wet+bare*.42,1))
+        straw=gauss(x,y,596,-34,145,144)*(.75+.25*m.sin(.19*x+.8*m.sin(.17*y)))
+        colors.extend((.36-.17*wet+fleck+bare*.4+.13*straw,.34-.045*wet+fleck+bare*.26+.014*straw,.14-.07*wet+bare*.42+.09*straw,1))
 n=len(xs)
 for j in range(len(ys)-1):
     for i in range(n-1):
@@ -186,16 +187,57 @@ def limb(p,q,r,s):
         for i in range(6):
             t=i*m.tau/6; V.append(tuple(ctr+rad*(m.cos(t)*u+m.sin(t)*v)))
     for i in range(6): F.append((k+i,k+(i+1)%6,k+6+(i+1)%6,k+6+i)); I.append(wood)
-def crown(x,y,z,r,mat):
+def crown(x,y,z,r,mat,flatten=1):
     verts=[]; faces=[]; steps=9
     for zz,rr in [(-.85,.36),(-.37,.92),(.16,1),(.63,.69),(.84,.20)]:
         for i in range(steps):
-            a=-i*m.tau/steps; f=r*rr*rng.uniform(.83,1.15); verts.append((x+f*m.cos(a),y+f*m.sin(a),z+r*S*(zz+rng.uniform(-.08,.08))))
+            a=-i*m.tau/steps; f=r*rr*rng.uniform(.83,1.15); verts.append((x+f*m.cos(a),y+f*m.sin(a),z+r*S*flatten*(zz+rng.uniform(-.08,.08))))
     for j in range(4):
         for i in range(steps):
             a=j*steps+i; b=j*steps+(i+1)%steps; faces.append((a,b,b+steps,a+steps))
     faces.extend([tuple(reversed(range(steps))),tuple(range(36,45))]); piece(verts,faces,mat)
+# Photo-study trees. Horizontal offsets below are metres, not map pixels.
+bark=paint('Fissured grey bark',(.18,.135,.105))
+def field_tree(x,y,h,r,pine=False,sparse=False):
+    global rng
+    saved=rng; rng=random.Random(round(x*113+y*701))
+    rand=rng.uniform
+    def step(p,a,d,dz): return (p[0]+d*m.cos(a)/S,p[1]+d*m.sin(a)/S,p[2]+dz)
+    def branch(p,q,w,t):
+        start=len(I); limb(p,q,w,t); I[start:]=[bark]*(len(I)-start)
+    base=(x,y,height(x,y)-.04); a=rand(0,m.tau)
+    w=h*(.021 if pine else .033)
+    foot=step(base,a,.03,.54); branch(base,foot,w*1.55,w)
+    fork=step(foot,a,h*.034,h*(.43 if pine else .17)-.54)
+    branch(foot,fork,w,w*.84)
+    leader=fork
+    for j in range(5):
+        tip=step(leader,a+rand(-1.4,1.4),rand(.15,.53),h*(.098 if pine else .143))
+        branch(leader,tip,w*(.84-.15*j),w*(.69-.15*j))
+        for k in range(2 if pine else 3):
+            angle=a+j*2.4+k*2.98+rand(-.3,.3)
+            reach=r*rand(.65,1.05)*(1-.14*max(0,j-2))
+            rise=h*(rand(.01,.09) if pine else rand(.18,.34))*(1-j*.17)
+            elbow=step(leader,angle+.27,reach*.42,rise*.61)
+            end=step(elbow,angle-.21,reach*.35,rise*.39)
+            branch(leader,elbow,w*(.45-.07*j),.068); branch(elbow,end,.073,.038)
+            for n in range(5):
+                p=elbow if n==0 else end
+                b=angle+rand(-1.35,1.35); bare=rng.random()<(.44 if sparse else .13)
+                q=step(p,b,rand(.13,.32)*reach,rand(-.85,.1) if bare else rand(.16,.72))
+                branch(p,q,.042,.017)
+                for side in (-1,1):
+                    t=step(q,b+side*.82,rand(.23,.65),rand(-.28,.45)); branch(q,t,.019,.006)
+                    if not bare:
+                        size=rand(.34,.71) if pine else rand(.48,.94)
+                        crown(*t,size/S,rng.choice(leaves),.61)
+        leader=tip
+    rng=saved
+
 def tree(x,y,h,span):
+    if (x,y) in [(570,41),(670,42),(596,149),(615,169)]:
+        field_tree(x,y,14 if x==570 else 10.5,5.3 if x==570 else 6.2,x==570,x==670)
+        return
     z=height(x,y); limb((x,y,z),(x+1,y,z+h*.64),h*.043,h*.023); shade=rng.choice(leaves)
     for i in range(3):
         a=i*m.tau/3+rng.uniform(-.35,.35); dx=span*.47*m.cos(a); dy=span*.47*m.sin(a); t=z+h*rng.uniform(.63,.84)
@@ -293,7 +335,19 @@ box(526,73,2,2,.16,.78,wood); box(526,73,2.2,2.2,.94,.08,steel)
 flush('14 | North courts, lighting and picnic apron')
 # Keep the meadow open between isolated shade trees and the edge scrub.
 for u,v,h,r in [(299,194,9,16),(340,194,8,15),(389,197,10,15),(441,182,10,16),(470,201,8,13),(502,252,7,12),(560,178,6,11),(571,208,7,12),(631,226,9,14),(600,275,10,19),(645,305,8,14),(618,330,7,12)]:
-    x,y=north(u,v); tree(x,y,h,r)
+    x,y=north(u,v)
+    if u==502:
+        # Crooked pine immediately beyond the north gable.
+        field_tree(x,y,12.7,4.2,True,True)
+    elif u==600:
+        field_tree(x,y,11.8,6.7,False,True)
+        field_tree(x-8,y-3,9.6,4.1,False,True)
+    elif u==571:
+        for j in range(7):
+            a=j*2.4; p=(x+3*m.cos(a),y+3*m.sin(a),2.45+.35*m.sin(j))
+            limb((x+m.cos(a),y+m.sin(a),0),p,.062,.024); crown(*p,3.6,leaves[j%4])
+    else:
+        field_tree(x,y,h+2.3,r*S,u<500,u in (560,645))
     flat([(x+rng.uniform(3,5)*m.cos(i*m.tau/13),y+rng.uniform(3,5)*m.sin(i*m.tau/13)) for i in range(13)],.016,sand)
 for a,b,c,d in [(279,158,377,164),(377,164,406,127),(406,127,493,134),(544,144,647,147),(649,151,689,313)]:
     count=m.ceil(m.hypot(c-a,d-b)/5)
@@ -377,7 +431,7 @@ for x,y,h in [(492,-37,12),(495,-35,8),(499,-36,13),(502,-34,11)]:
             a=j*2.4; p=(x+1+7*m.cos(a),y+7*m.sin(a),h-3+j*.5)
             limb((x+.7,y,p[2]-1.4),p,.09,.035); crown(*p,4.6,leaves[0])
 flush('19 | Court-side pine and palm cluster')
-for idx,scale,rough in [(shell,45,.95),(wood,6,.88),(grass,.42,.88),(water,2.2,.22),(road,18,.86),(walk,12,.77),(roof,5,.38)]+[(i,1.8,.81) for i in leaves]:
+for idx,scale,rough in [(bark,10,.94),(shell,45,.95),(wood,6,.88),(grass,.42,.88),(water,2.2,.22),(road,18,.86),(walk,12,.77),(roof,5,.38)]+[(i,1.8,.81) for i in leaves]:
     mat=materials[idx]; mat.use_nodes=True; nt=mat.node_tree; add=nt.nodes.new; link=nt.links.new
     shader=nt.nodes.get('Principled BSDF'); shader.inputs['Roughness'].default_value=rough
     coord=add('ShaderNodeTexCoord'); grain=add('ShaderNodeTexNoise'); grain.inputs['Scale'].default_value=scale; grain.inputs['Detail'].default_value=5
@@ -405,6 +459,9 @@ camera('Verge | looking east',point(487.7,318,.28),point(760,310,1.5),15)
 camera('Lawn | looking back at shelter',point(694,320,11),point(474,311,1),20)
 camera('North | meadow from picnic apron',point(538,87,1.6),point(578,-144,3),17)
 camera('North | looking back to courts',point(654,-136,21),point(459,47,1),22)
+camera('North | GoPro picnic table',point(532,80,1.39),point(624,-60,2.9),15)
+camera('North | GoPro low gable',point(529,36,.38),point(546,-80,3.1),16)
+camera('North | GoPro reverse',point(595,-76,1.55),point(530,61,2.6),16)
 north_plan=camera('North | overhead',point(455,-72,200),point(455,-72,0),40)
 north_plan.rotation_euler=(0,0,0); north_plan.data.type='ORTHO'; north_plan.data.ortho_scale=900*S
 light.angle=m.radians(1.1)
