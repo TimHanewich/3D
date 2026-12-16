@@ -125,8 +125,16 @@ for y,start,stop in [(254,175,377),(302,125,357),(344,111,359),(385,265,350)]:
         # Preserve the original random sequence for buildings and vegetation.
         if rng.random()<.21: rng.randrange(4)
 for x in (135,202,276,341): rect(x,299,13,26,.10,courtgreen)
+# Narrow west parking lane, angled stalls and links to the street.
+flat([(37,27),(82,34),(57,229),(52,241),(39,253),(9,257),(12,230)],.07,road)
+strip([(28,54),(48,57),(66,64)],13,.072,road)
+strip([(-6,240),(14,242),(34,242)],15,.073,road)
+for j in range(20):
+    x=36-j*1.15; y=44+j*9
+    strip([(x,y),(x+14,y+8)],.52,.086,white)
+strip([(82,34),(57,229),(52,241),(39,253)],1.3,.102,walk)
 flush('02 | Water, roads and west parking')
-paths=[([(70,237),(151,237),(179,243),(357,243),(387,253),(458,288),(465,300)],6), ([(158,156),(157,202),(155,259)],5), ([(161,163),(253,178),(325,188),(329,207),(349,224),(380,239)],6), ([(322,57),(316,97),(320,117),(334,135),(344,162)],5), ([(327,136),(421,126),(522,118),(624,116),(742,106),(801,102)],7), ([(742,106),(761,210),(780,309),(802,407),(820,479),(839,554),(841,574),(832,590),(806,600)],6), ([(901,581),(850,593),(800,602),(684,605),(573,604),(491,595),(420,583)],6), ([(391,250),(393,368),(388,402),(399,473),(409,534),(419,604),(428,631),(452,650),(468,659)],6), ([(393,364),(408,362),(450,337),(470,324)],7), ([(808,438),(789,443),(771,455),(757,475),(750,499),(756,509),(771,513),(797,506),(823,492)],5)]
+paths=[([(55,235),(151,235),(161,236),(174,241),(184,242),(355,241),(374,244),(393,254),(458,287),(465,300)],6), ([(153,164),(151,211),(150,259)],5), ([(181,164),(320,184),(321,199),(325,208),(335,216),(356,226),(374,244)],7), ([(333,-21),(322,57),(316,96),(317,108),(320,117),(327,126),(331,136),(333,151),(332,164)],7), ([(331,132),(344,130),(370,130),(421,126),(522,118),(624,116),(742,106),(801,102)],7), ([(742,106),(761,210),(780,309),(802,407),(820,479),(839,554),(841,574),(832,590),(806,600)],6), ([(901,581),(850,593),(800,602),(684,605),(573,604),(491,595),(420,583)],6), ([(391,250),(393,368),(388,402),(399,473),(409,534),(419,604),(428,631),(452,650),(468,659)],6), ([(393,364),(408,362),(450,337),(470,324)],7), ([(808,438),(789,443),(771,455),(757,475),(750,499),(756,509),(771,513),(797,506),(823,492)],5)]
 shell=paint('Compacted shell',(.78,.72,.61))
 for i,(pts,w) in enumerate(paths):
     if i not in (5,6,7,9):
@@ -143,6 +151,25 @@ for i,(pts,w) in enumerate(paths):
                 edge.append((u,v,height(u,v)+.035))
             if prev: piece(prev+edge,[(0,1,3,2)],shell)
             prev=edge
+# West aerial: paths tied to the existing court fences and parking rows.
+west_walks=[
+    (5,[(99,235),(115,235),(118,239),(104,258)]),
+    (6,[(190,164),(197,120),(196,105),(193,99),(194,94),(205,87),(210,77),(211,66),(216,57),(224,-25),(228,-34),(334,-23),(364,-19)]),
+    (5,[(209,66),(219,76),(318,86)]),
+    (5,[(210,71),(204,64),(176,58),(148,55)]),
+    (7,[(325,36),(355,41),(380,46),(395,51),(391,60),(385,107),(381,118),(375,125),(365,130)]),
+    (6,[(355,3),(351,41)]),
+    (5,[(333,151),(340,141),(353,130)]),
+    (5,[(318,183),(321,162),(332,159)])]
+for j,(width,line) in enumerate(west_walks): strip(line,width,.121+j*.001,walk)
+for outline in [
+    [(329,-24),(364,-20),(356,42),(320,37)],
+    [(385,109),(453,116),(454,127),(365,133),(378,121)],
+    [(322,119),(336,127),(353,129),(330,151)],
+    [(172,104),(198,107),(201,119),(193,171),(168,168)],
+    [(316,201),(323,157),(360,161),(357,209)],
+    [(162,238),(183,240),(183,259),(174,259),(174,246)]]:
+    flat(outline,.132,walk)
 # Fitness pavilion: 1.6 m concrete spur from the angled walk to the slab.
 # Match the south edge of the 7 px walk and rise gently to the apron.
 def walk_edge(x): return 118-(x-522)/51+3.5*m.hypot(1,1/51)
@@ -187,7 +214,50 @@ def shelter(x,y,w,d,eave,closed=False,top=roof,sports=False,single=False):
 fitness_pavilion=(581,152,13,14,2.4)  # West of the workout bars
 shelter(*fitness_pavilion,single=True)
 shelter(474,311,24,48,2.65); shelter(501,68,53,78,3.8, sports=True); shelter(700,91,13,19,2.4); shelter(779,486,17,22,2.5)
-shelter(155,138,78,80,4,True); shelter(346,184,31,35,2.8,True)
+# West buildings: footprints traced from the overhead, elevations estimated.
+stucco=paint('Warm stucco',(.72,.66,.51))
+slate=paint('Pewter roof',(.36,.39,.42))
+glass=paint('Shaded glazing',(.065,.125,.15))
+def west_building(x,y,w,d,e,rise,angle,top):
+    start=len(V)
+    box(x,y,w-3,d-3,0,e,stucco)
+    box(x,y,w,d,e-.14,.14,white)
+    a,b=w/2,d/2; u=max(0,a-b); v=max(0,b-a)
+    corners=[(x-a,y+b,e),(x+a,y+b,e),(x+a,y-b,e),(x-a,y-b,e)]
+    if a==b:
+        piece(corners+[(x,y,e+rise)],[(i,(i+1)%4,4) for i in range(4)],top)
+    else:
+        faces=[(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)] if u else [(0,1,4),(1,2,5,4),(2,3,5),(3,0,4,5)]
+        piece(corners+[(x-u,y+v,e+rise),(x+u,y-v,e+rise)],faces,top)
+    for side in (-1,1):
+        for f in (-.28,.28):
+            box(x+f*w,y+side*(b-1.5),5,.24,1.03,1.16,glass)
+            box(x+side*(a-1.5),y+f*d,.24,5,1.03,1.16,glass)
+    for dx,dy in [(a-1.5,0),(0,b-1.5)]:
+        box(x+dx,y+dy,.32 if dx else 5,5 if dx else .32,.13,2.26,steel)
+    # Rotate just this wing about its own centre, in map coordinates.
+    ox,oy,_=point(x,y,0); c,s=m.cos(angle),m.sin(angle)
+    for i in range(start,len(V)):
+        px,py,z=V[i]; dx=px-ox; dy=py-oy
+        V[i]=(ox+c*dx+s*dy,oy-s*dx+c*dy,z)
+west_building(126,131,43,93,4.2,2.15,.14,slate)
+west_building(157,135,69,67,3.96,2.85,.14,roof)
+west_building(340,188,35,33,2.96,1.48,.13,roof)
+west_building(342,168,27,15,2.78,.72,.13,slate)
+# Playground west of tennis: edged play surface and peaked fabric shades.
+play=[(125,-41),(209,-52),(220,-37),(208,62),(171,55),(115,28)]
+flat(play,.08,paint('Play surface',(.46,.27,.18)))
+strip(play+[play[0]],1,.105,wood)
+shadecloth=paint('Blue grey shade cloth',(.23,.27,.40))
+for x,y,r,h in [(205,-33,10,3.1),(173,5,14,3.6),(185,39,15,3.45),(133,-1,6,2.6)]:
+    pts=[(x+r*m.cos(i*m.tau/3+.4),y+r*m.sin(i*m.tau/3+.4),h) for i in range(3)]
+    for a,b,z in pts: box(a,b,.48,.48,.08,z-.08,steel)
+    piece(pts+[(x,y,h+r*.09)],[(0,3,1),(1,3,2),(2,3,0)],shadecloth)
+# Narrow covered seating between the court banks.
+for x in (337,348):
+    for y in (-9,23): box(x,y,.55,.55,.13,2.29,steel)
+    box(x,7,1.3,29,.54,.09,wood)
+box(342.5,7,15,36,2.42,.17,slate)
 for x,y in [(894,16),(947,75),(955,170),(940,242),(944,315),(1004,414),(1085,133),(1110,194),(1132,333),(1210,119),(1238,217)]: shelter(x,y,35,43,3,True,rng.choice([roof,clay,white]))
 flush('04 | Picnic shelters, park buildings and neighborhood')
 # Court coordinates have a slight skew relative to the image edges.
@@ -274,8 +344,13 @@ def tree(x,y,h,span):
 for x,y,r in [(487,364,22),(515,365,14),(573,395,20),(538,472,19),(579,481,18),(680,467,24),(688,500,16),(765,526,16),(799,539,18),(596,149,20),(615,169,13),(364,153,13),(209,186,10),(570,41,15),(670,42,15)]: tree(x,y,r*.39,r)
 for y in range(-24,721,14):
     for off in (-19,19): tree(780+.207*y+off+rng.uniform(-5,5),y+rng.uniform(-5,5),rng.uniform(5,10),rng.uniform(10,18))
-for cx,cy,w,d,num in [(160,453,160,88,26),(310,536,135,50,16),(610,613,108,30,15),(78,69,68,150,22),(51,392,110,33,16),(1100,410,140,40,10),(470,515,90,24,6)]:
+for cx,cy,w,d,num in [(160,453,160,88,26),(310,536,135,50,16),(610,613,108,30,15),(94,50,18,136,22),(51,392,110,33,16),(1100,410,140,40,10),(470,515,90,24,6)]:
     for _ in range(num): tree(cx+rng.uniform(-w/2,w/2),cy+rng.uniform(-d/2,d/2),rng.uniform(5,10),rng.uniform(11,21))
+# West shade trees, keeping the building entrances and paved routes clear.
+for x,y,h,r in [(80,135,9,14),(76,154,8,13),(123,54,10,19),(143,68,9,16),
+                (160,-12,10,16),(202,180,6,9),(196,199,5,7),(131,219,6,8),
+                (78,249,6,9),(348,58,8,13),(360,107,5,7),(377,158,7,11)]:
+    tree(x,y,h,r)
 flush('06 | Oak islands and perimeter canopy')
 
 # Coastal detail pass. Coordinates remain in the original tracing frame.
@@ -519,6 +594,8 @@ camera('North | looking back to courts',point(654,-136,21),point(459,47,1),22)
 camera('North | GoPro picnic table',point(532,80,1.39),point(624,-60,2.9),15)
 camera('North | GoPro low gable',point(529,36,.38),point(546,-80,3.1),16)
 camera('North | GoPro reverse',point(595,-76,1.55),point(530,61,2.6),16)
+west_plan=camera('West | paths and buildings',point(240,106,200),point(240,106,0),40)
+west_plan.rotation_euler=(0,0,0); west_plan.data.type='ORTHO'; west_plan.data.ortho_scale=760*S
 north_plan=camera('North | overhead',point(455,-72,200),point(455,-72,0),40)
 north_plan.rotation_euler=(0,0,0); north_plan.data.type='ORTHO'; north_plan.data.ortho_scale=900*S
 light.angle=m.radians(1.1)
