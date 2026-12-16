@@ -73,7 +73,9 @@ def strip(pts,width,z,mat):
 # Continuous ground: smooth, shallow swale through the south half of the lawn.
 # Feather the relief before reaching the perimeter paths, which lie at datum.
 def gauss(x,y,a,b,w,d): return m.exp(-((x-a)/w)**2-((y-b)/d)**2)
-def height(x,y): return -1.05*gauss(x,y,660,392,76,52)
+def height(x,y):
+    # Broad, nearly level basin with a distinct mown bank.
+    return -.62*m.exp(-((x-665)/101)**4-((y-396)/55)**4)
 xs=list(range(-40,1321,8)); ys=list(range(-36,733,8)); colors=[]
 for y in ys:
     for x in xs:
@@ -170,6 +172,52 @@ for cx,cy,w,d,num in [(160,453,160,88,26),(310,536,135,50,16),(610,613,108,30,15
     for _ in range(num): tree(cx+rng.uniform(-w/2,w/2),cy+rng.uniform(-d/2,d/2),rng.uniform(5,10),rng.uniform(11,21))
 flush('06 | Oak islands and perimeter canopy')
 
+# Coastal detail pass. Coordinates remain in the original tracing frame.
+rng=random.Random(812)
+shore=[(40,732),(168,679),(255,686),(398,705),(486,692),(632,709),(760,696),(868,666),(936,732)]
+flat(shore,.022,water)
+rect(640,1326,3000,1188,.022,water)
+strip([(935,732),(979,934),(1030,1160)],15,.06,road)
+strip([(468,659),(476,681),(481,710)],5,.19,wood)
+for j in range(110):
+    x=rng.uniform(175,865)
+    if abs(x-478)<14: continue
+    y=next(b+(x-a)*(d-b)/(c-a) for (a,b),(c,d) in zip(shore,shore[1:]) if a<=x<c)
+    tree(x,y-rng.uniform(1,21),rng.uniform(3,6),rng.uniform(8,16))
+flush('07 | Southern inlet, launch and shoreline scrub')
+# Ribbed pavilion roofs and extended concrete aprons.
+for x,y,w,d,e in [(474,311,24,48,2.65),(501,68,53,78,3.8),(700,91,13,19,2.4),(779,486,17,22,2.5)]:
+    box(x,y,w+4,d+10,-.02,.179,walk)
+    box(x,y,.45,d,e+w*S*.17,.065,white)
+    for j in range(int(d)):
+        b=y-d/2+j+.5
+        for side in (-1,1):
+            a=x+side*w/2
+            piece([(a,b-.05,e+.025),(a,b+.05,e+.025),(x,b+.05,e+w*S*.17+.025),(x,b-.05,e+w*S*.17+.025)],[(0,1,2,3) if side<0 else (3,2,1,0)],white)
+flush('08 | Pavilion seams and slabs')
+# Ground-level detail concentrated just beyond the main slab.
+blades=[paint('Bahia grass',c) for c in ((.13,.16,.035),(.23,.25,.06),(.34,.29,.105))]
+for _ in range(12500):
+    x=488+17*rng.random()**2; y=rng.uniform(308,328); z=height(x,y)-.003
+    a=rng.random()*m.tau; u=.018*m.cos(a); v=.018*m.sin(a)
+    piece([(x-u,y-v,z),(x+u,y+v,z),(x-5*v,y+5*u,z+rng.uniform(.028,.095))],[(0,1,2)],rng.choice(blades))
+flush('09 | Pavilion verge')
+# Multiscale colour breakup, with separate fine relief for hard surfaces.
+for idx,scale,rough in [(grass,.42,.88),(water,2.2,.22),(road,18,.86),(walk,12,.77),(roof,5,.38)]+[(i,1.8,.81) for i in leaves]:
+    mat=materials[idx]; mat.use_nodes=True; nt=mat.node_tree; add=nt.nodes.new; link=nt.links.new
+    shader=nt.nodes.get('Principled BSDF'); shader.inputs['Roughness'].default_value=rough
+    coord=add('ShaderNodeTexCoord'); grain=add('ShaderNodeTexNoise'); grain.inputs['Scale'].default_value=scale; grain.inputs['Detail'].default_value=5
+    link(coord.outputs['Object'],grain.inputs['Vector'])
+    mix=add('ShaderNodeMixRGB'); mix.blend_type='MULTIPLY'; mix.inputs[0].default_value=.76
+    if idx==grass: link(vc.outputs['Color'],mix.inputs[1])
+    else: mix.inputs[1].default_value=mat.diffuse_color
+    ramp=add('ShaderNodeValToRGB'); lo,hi=ramp.color_ramp.elements; lo.position=.29; hi.position=.71
+    lo.color=(.33,.42,.18,1) if idx==grass else (.36,.39,.42,1)
+    hi.color=(1,.86,.59,1) if idx==grass else (1,1,1,1)
+    link(grain.outputs['Fac'],ramp.inputs[0]); link(ramp.outputs[0],mix.inputs[2]); link(mix.outputs[0],shader.inputs['Base Color'])
+    if idx!=grass:
+        relief=add('ShaderNodeBump'); relief.inputs['Strength'].default_value=.28; relief.inputs['Distance'].default_value=.055 if idx==water else .012
+        link(grain.outputs['Fac'],relief.inputs['Height']); link(relief.outputs[0],shader.inputs['Normal'])
 world=bpy.data.worlds.new('Coastal daylight'); scene.world=world; world.use_nodes=True
 bg=world.node_tree.nodes.get('Background'); bg.inputs[0].default_value=(.53,.70,.90,1); bg.inputs[1].default_value=.65
 light=bpy.data.lights.new('Late morning','SUN'); light.energy=3; light.angle=m.radians(5)
@@ -179,6 +227,12 @@ def camera(name,loc,target,lens):
 plan=camera('Map | compare with overhead',point(637,334,260),point(637,334,0),40); plan.rotation_euler=(0,0,0); plan.data.type='ORTHO'; plan.data.ortho_scale=1274*S
 camera('Field | picnic shelter to east walk',point(490,320,2.2),point(765,290,2),19)
 scene.camera=camera('Overview | across south grove',point(695,1070,141),point(565,268,0),30)
+camera('Verge | looking east',point(487.7,318,.28),point(760,310,1.5),15)
+camera('Lawn | looking back at shelter',point(694,320,11),point(474,311,1),20)
+light.angle=m.radians(1.1)
+wn=world.node_tree; sky=wn.nodes.new('ShaderNodeTexSky'); sky.sky_type='HOSEK_WILKIE'; sky.turbidity=3.2
+sky.sun_direction=sun.rotation_euler.to_matrix() @ Vector((0,0,1))
+wn.links.new(sky.outputs[0],bg.inputs[0])
 scene.render.resolution_x=1528; scene.render.resolution_y=802; scene.render.resolution_percentage=100
 scene.display.shading.color_type='MATERIAL'
 if bpy.context.screen:
