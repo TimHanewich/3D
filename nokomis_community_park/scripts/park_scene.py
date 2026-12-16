@@ -90,7 +90,7 @@ def height(x,y):
 rim=[(618,78),(617,56),(623,49),(640,50),(656,61),(675,120),(687,163),(694,218),(708,268),(720,337),(740,398),(745,442),(742,458),(730,471),(690,491),(680,502),(674,528),(666,543),(644,565),(634,567),(628,556),(621,514),(612,490),(583,479),(570,481),(551,497),(548,507),(553,549),(571,574),(572,592),(566,612),(540,609),(505,584),(480,552),(463,522),(449,512),(429,511),(381,520),(337,534),(295,541),(273,538),(254,524),(251,510),(255,495),(273,475),(288,464),(308,463),(359,481),(384,481),(430,474),(468,474),(482,467),(490,444),(486,416),(481,402),(466,379),(451,374),(440,357),(445,346),(458,337),(488,326),(540,324),(640,326),(662,322),(649,280),(645,250),(644,182),(630,132)]
 basin=[(474+.74*(a-304),311+.76*(b-292)) for a,b in rim]
 basin_edges=[(a,b,c-a,d-b,(c-a)**2+(d-b)**2) for (a,b),(c,d) in zip(basin,basin[1:]+basin[:1])]
-xs=list(range(-40,1321,3)); ys=list(range(-36,733,3)); colors=[]
+xs=list(range(-40,1321,3)); ys=list(range(-366,733,3)); colors=[]
 turf_rng=random.Random(342)
 for y in ys:
     for x in xs:
@@ -263,6 +263,46 @@ for y in (134,154):
 for x in (680,685): box(x,123,.46,.46,0,2.15,wood)
 box(682.5,123,5,.45,.85,1.2,wood); box(682.5,123.25,4.5,.12,.95,1,blue); box(682.5,123,6,2,2.15,.1,roof)
 flush('12 | Fitness ladders and trail board')
+# North study: register the new overhead to the pavilion and east walk.
+rng=random.Random(162)
+def north(u,v): return 501+1.25*(u-489),68+1.30*(v-324)
+strip([(706,-366),(744,-181),(774,-36)],13,.05,road)
+strip([(951,-366),(988,-36)],17,.05,road)
+strip([(15,-366),(51,-200),(39,-36)],15,.05,road)
+rect(607,-280,175,89,.055,walk)
+for x,y,w,d in [(645,-202,65,33),(599,-336,104,43),(284,-240,78,32),(410,-249,58,29)]:
+    box(x,y,w,d,0,4.7,walk); box(x,y,w+3,d+3,4.7,.22,roof)
+    for j in (-1,0,1): box(x+j*w*.28,y+d/2,11,.4,.08,3.4,steel)
+for j in range(7):
+    x=533+j*13; y=-272+5*(j%3)
+    box(x,y,9,32,.68,2.8,white); box(x,y,7,27,.32,.36,steel)
+    for side in (-4,4): box(x+side,y-10,1.3,6,.06,.8,road)
+flush('13 | North service yard and approach roads')
+# Missing upper bank of three pickleball courts.
+for x,y in [(386,-39),(418,-37),(450,-34)]: court(x,y,21,40)
+for x,y in [(363,-69),(470,-59),(352,49),(459,59)]:
+    limb((x,y,0),(x,y,8),.115,.075); box(x,y,4,1.4,8,.25,steel)
+    box(x,y,3.8,1.3,7.91,.09,white)
+strip([(355,3),(359,-76),(473,-65)],5,.13,walk)
+# Chamfered east apron and exposed rafters on the long shelter.
+flat([(528,24),(533,28),(537,40),(537,96),(532,111),(528,112)],.155,walk)
+strip([(501,109),(501,120)],6,.135,walk)
+for y in (34.46,51,68,85,101.54): box(501,y,46,.65,3.55,.25,steel)
+for x in (478.74,523.26): box(x,68,.8,70,3.52,.28,steel)
+box(526,73,2,2,.16,.78,wood); box(526,73,2.2,2.2,.94,.08,steel)
+flush('14 | North courts, lighting and picnic apron')
+# Keep the meadow open between isolated shade trees and the edge scrub.
+for u,v,h,r in [(299,194,9,16),(340,194,8,15),(389,197,10,15),(441,182,10,16),(470,201,8,13),(502,252,7,12),(560,178,6,11),(571,208,7,12),(631,226,9,14),(600,275,10,19),(645,305,8,14),(618,330,7,12)]:
+    x,y=north(u,v); tree(x,y,h,r)
+    flat([(x+rng.uniform(3,5)*m.cos(i*m.tau/13),y+rng.uniform(3,5)*m.sin(i*m.tau/13)) for i in range(13)],.016,sand)
+for a,b,c,d in [(279,158,377,164),(377,164,406,127),(406,127,493,134),(544,144,647,147),(649,151,689,313)]:
+    count=m.ceil(m.hypot(c-a,d-b)/5)
+    for j in range(count):
+        t=j/count; x,y=north(a+t*(c-a),b+t*(d-b))
+        crown(x+rng.uniform(-3,3),y+rng.uniform(-4,4),1.1,rng.uniform(4,8),rng.choice(leaves))
+        if j%4==0: tree(x,y,rng.uniform(5,10),rng.uniform(10,17))
+for y in range(-350,-32,17): tree(800+.205*y,y,rng.uniform(6,11),rng.uniform(12,19))
+flush('15 | Northern meadow, windbreak and roadside grove')
 for idx,scale,rough in [(shell,45,.95),(wood,6,.88),(grass,.42,.88),(water,2.2,.22),(road,18,.86),(walk,12,.77),(roof,5,.38)]+[(i,1.8,.81) for i in leaves]:
     mat=materials[idx]; mat.use_nodes=True; nt=mat.node_tree; add=nt.nodes.new; link=nt.links.new
     shader=nt.nodes.get('Principled BSDF'); shader.inputs['Roughness'].default_value=rough
@@ -289,6 +329,10 @@ camera('Field | picnic shelter to east walk',point(490,320,2.2),point(765,290,2)
 scene.camera=camera('Overview | across south grove',point(695,1070,141),point(565,268,0),30)
 camera('Verge | looking east',point(487.7,318,.28),point(760,310,1.5),15)
 camera('Lawn | looking back at shelter',point(694,320,11),point(474,311,1),20)
+camera('North | meadow from picnic apron',point(538,87,1.6),point(578,-144,3),17)
+camera('North | looking back to courts',point(654,-136,21),point(459,47,1),22)
+north_plan=camera('North | overhead',point(455,-72,200),point(455,-72,0),40)
+north_plan.rotation_euler=(0,0,0); north_plan.data.type='ORTHO'; north_plan.data.ortho_scale=900*S
 light.angle=m.radians(1.1)
 wn=world.node_tree; sky=wn.nodes.new('ShaderNodeTexSky'); sky.sky_type='HOSEK_WILKIE'; sky.turbidity=3.2
 sky.sun_direction=sun.rotation_euler.to_matrix() @ Vector((0,0,1))
