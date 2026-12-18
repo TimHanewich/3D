@@ -7,6 +7,7 @@ import bpy
 import math as m
 import random
 from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
 
 S = 0.32  # metres / map pixel, estimated from the parking bays; not surveyed
 rng = random.Random(41)
@@ -63,7 +64,19 @@ def rect(x,y,w,d,z,mat): flat([(x-w/2,y-d/2),(x+w/2,y-d/2),(x+w/2,y+d/2),(x-w/2,
 def box(x,y,w,d,z,h,mat):
     p=[(x-w/2,y+d/2),(x+w/2,y+d/2),(x+w/2,y-d/2),(x-w/2,y-d/2)]
     piece([(a,b,t) for t in (z,z+h) for a,b in p],[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)],mat)
-def strip(pts,width,z,mat):
+def paved_union(outlines,z,mat):
+    # Split at path crossings, then keep each covered triangle just once.
+    # Work in map pixels; flat() handles scale and the map's reversed Y axis.
+    verts=[]; faces=[]
+    for outline in outlines:
+        start=len(verts)
+        verts.extend(Vector(p) for p in outline)
+        faces.append(tuple(range(start,len(verts))))
+    coords,_,triangles,_,_,sources=delaunay_2d_cdt(verts,[],faces,1,1e-6)
+    for tri,covered in zip(triangles,sources):
+        if covered: flat([tuple(coords[i]) for i in tri],z,mat)
+
+def strip(pts,width,z,mat,outlines=None):
     # Joined ribbon with mitered bends (width in map pixels).
     sides=[]
     for i,(x,y) in enumerate(pts):
@@ -73,7 +86,9 @@ def strip(pts,width,z,mat):
                 a,b=pts[j]; c,d=pts[j+1]; L=m.hypot(c-a,d-b); norms.append(((b-d)/L,(c-a)/L))
         u=sum(n[0] for n in norms); v=sum(n[1] for n in norms); k=width/(2*(u*norms[0][0]+v*norms[0][1]))
         sides.append(((x+k*u,y+k*v),(x-k*u,y-k*v)))
-    for (a,b),(c,d) in zip(sides,sides[1:]): flat([a,b,d,c],z,mat)
+    for (a,b),(c,d) in zip(sides,sides[1:]):
+        if outlines is None: flat([a,b,d,c],z,mat)
+        else: outlines.append([a,b,d,c])
 
 # Continuous ground: smooth, shallow swale through the south half of the lawn.
 # Feather the relief before reaching the perimeter paths, which lie at datum.
@@ -136,9 +151,10 @@ strip([(82,34),(57,229),(52,241),(39,253)],1.3,.102,walk)
 flush('02 | Water, roads and west parking')
 paths=[([(55,235),(151,235),(161,236),(174,241),(184,242),(355,241),(374,244),(393,254),(458,287),(465,300)],6), ([(153,164),(151,211),(150,259)],5), ([(181,164),(320,184),(321,199),(325,208),(335,216),(356,226),(374,244)],7), ([(333,-21),(322,57),(316,96),(317,108),(320,117),(327,126),(331,136),(333,151),(332,164)],7), ([(331,132),(344,130),(370,130),(421,126),(522,118),(624,116),(742,106),(801,102)],7), ([(742,106),(761,210),(780,309),(802,407),(820,479),(839,554),(841,574),(832,590),(806,600)],6), ([(901,581),(850,593),(800,602),(684,605),(573,604),(491,595),(420,583)],6), ([(391,250),(393,368),(388,402),(399,473),(409,534),(419,604),(428,631),(452,650),(468,659)],6), ([(393,364),(408,362),(450,337),(470,324)],7), ([(808,438),(789,443),(771,455),(757,475),(750,499),(756,509),(771,513),(797,506),(823,492)],5)]
 shell=paint('Compacted shell',(.78,.72,.61))
+walk_outlines=[]
 for i,(pts,w) in enumerate(paths):
     if i not in (5,6,7,9):
-        strip(pts,w,.12,walk); continue
+        strip(pts,w,.12,walk,walk_outlines); continue
     prev=None
     for (x,y),(a,b) in zip(pts,pts[1:]):
         L=m.hypot(a-x,b-y); count=m.ceil(L/2)
@@ -161,7 +177,7 @@ west_walks=[
     (6,[(355,3),(351,41)]),
     (5,[(333,151),(340,141),(353,130)]),
     (5,[(318,183),(321,162),(332,159)])]
-for j,(width,line) in enumerate(west_walks): strip(line,width,.121+j*.001,walk)
+for width,line in west_walks: strip(line,width,.12,walk,walk_outlines)
 for outline in [
     [(329,-24),(364,-20),(356,42),(320,37)],
     [(385,109),(453,116),(454,127),(365,133),(378,121)],
@@ -169,16 +185,19 @@ for outline in [
     [(172,104),(198,107),(201,119),(193,171),(168,168)],
     [(316,201),(323,157),(360,161),(357,209)],
     [(162,238),(183,240),(183,259),(174,259),(174,246)]]:
-    flat(outline,.132,walk)
+    walk_outlines.append(outline)
+strip([(355,3),(359,-76),(473,-65)],5,.12,walk,walk_outlines)
+paved_union(walk_outlines,.12,walk)
 # Fitness pavilion: 1.6 m concrete spur from the angled walk to the slab.
 # Match the south edge of the 7 px walk and rise gently to the apron.
 def walk_edge(x): return 118-(x-522)/51+3.5*m.hypot(1,1/51)
-piece([(578.5,140,.159),(583.5,140,.159),
+piece([(578.5,140,.16),(583.5,140,.16),
        (583.5,walk_edge(583.5),.12),(578.5,walk_edge(578.5),.12)],[(0,1,2,3)],walk)
 flush('03 | Perimeter walks and pavilion spurs')
 
 def shelter(x,y,w,d,eave,closed=False,top=roof,sports=False,single=False):
-    rect(x,y,w+4,d+4,.16,walk)
+    # Open shelters get their full concrete apron in section 08 only.
+    if closed: rect(x,y,w+4,d+4,.16,walk)
     if closed: box(x,y,w-3,d-3,.16,eave-.16,walk)
     else:
         for xx in (-w*.42,w*.42):
@@ -367,8 +386,20 @@ for j in range(110):
     tree(x,y-rng.uniform(1,21),rng.uniform(3,6),rng.uniform(8,16))
 flush('07 | Southern inlet, launch and shoreline scrub')
 # Ribbed pavilion roofs and extended concrete aprons.
+court_w,court_d=44,76
+def sports_slab(x,y,w,d):
+    # Frame the court instead of hiding a full concrete face below it.
+    def corners(width,depth,z):
+        return [(x+i*width/2,y+j*depth/2,z) for i,j in [(-1,1),(1,1),(1,-1),(-1,-1)]]
+    verts=corners(w,d,-.02)+corners(w,d,.16)+corners(court_w,court_d,.16)+corners(court_w,court_d,.17)
+    faces=[(3,2,1,0)]
+    for i in range(4):
+        j=(i+1)%4
+        faces.extend([(i,j,j+4,i+4),(i+4,j+4,j+8,i+8),(i+8,j+8,j+12,i+12)])
+    piece(verts,faces,walk)
 for x,y,w,d,e in [(474,311,24,48,2.65),(501,68,53,78,3.8),(700,91,13,19,2.4),(779,486,17,22,2.5),fitness_pavilion]:
-    box(x,y,w+4,d+10,-.02,.179,walk)
+    if (x,y)==(501,68): sports_slab(x,y,w+4,d+10)
+    else: box(x,y,w+4,d+10,-.02,.18,walk)
     box(x,y,.45,d,e+w*S*.17,.065,white)
     for j in range(int(d)):
         b=y-d/2+j+.5
@@ -468,10 +499,14 @@ for x,y in [(386,-39),(418,-37),(450,-34)]: court(x,y,21,40)
 for x,y in [(363,-69),(470,-59),(352,49),(459,59)]:
     limb((x,y,0),(x,y,8),.115,.075); box(x,y,4,1.4,8,.25,steel)
     box(x,y,3.8,1.3,7.91,.09,white)
-strip([(355,3),(359,-76),(473,-65)],5,.13,walk)
+# North path is included in the continuous pavement above.
 # Chamfered east apron and exposed rafters on the long shelter.
-flat([(528,24),(533,28),(537,40),(537,96),(532,111),(528,112)],.155,walk)
-strip([(501,109),(501,120)],6,.135,walk)
+# Meet the sports slab at its east edge (501 + 57/2), without overlap.
+flat([(529.5,25.2),(533,28),(537,40),(537,96),(532,111),(529.5,111.625)],.16,walk)
+# Slope from the south slab edge to the north edge of the 7 px walk.
+def north_walk_edge(x): return 118+(522-x)*8/101-3.5*m.hypot(1,8/101)
+piece([(498,112,.16),(498,north_walk_edge(498),.12),
+       (504,north_walk_edge(504),.12),(504,112,.16)],[(0,1,2,3)],walk)
 for y in (34.46,51,68,85,101.54): box(501,y,46,.65,3.55,.25,steel)
 for x in (478.74,523.26): box(x,68,.8,70,3.52,.28,steel)
 box(526,73,2,2,.16,.78,wood); box(526,73,2.2,2.2,.94,.08,steel)
@@ -539,7 +574,7 @@ box(339,-145,1.1,.4,.45,.14,red)
 flush('17 | North boundary, blue bin and hydrant')
 
 # Covered basketball floor; keep seating outside the sidelines.
-rect(501,68,44,76,.17,courtgreen)
+rect(501,68,court_w,court_d,.17,courtgreen)
 for x in (481,521): rect(x,68,.16,72,.18,white)
 for y in (32,68,104): rect(501,y,40,.16,.18,white)
 def ring(x,y,r,z,width,mat):
