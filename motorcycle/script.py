@@ -173,7 +173,17 @@ for s in (-1,1):
  panel([(1162,320),(1233,335),(1302,394),(1329,457),(1211,424),(1218,382)],s*107,27,B,4,10)
  panel([(1172,270),(1220,211),(1276,294),(1190,292)],s*68,68,D,6)
  rod((1199,s*73,319),(1200,s*159,313),7,K); disc(1200,s*162,313,12,28,F); disc(1200,s*178,313,6,5,O)
- line([(1139,0,281),(1115,s*67,244),(1068,s*144,226),(1034,s*285,242)],9,H)
+ line([(1106,0,236),(1106,s*63,236),(1110,s*120,209),(1074,s*161,225),(1044,s*286,243)],9,K)
+ rod((1105,s*142,212),(1105,s*165,228),13,K,2)
+ rod((1105,s*164,232),(1105,s*176,173),10,K,2)
+ disc(1074,s*163,226,30,40,L,5,10)
+ panel([(1044,232),(1047,252),(1065,258),(1069,237)],s*180,28,R if s>0 else A,2)
+ if s<0:
+  disc(1044,-164,224,10,24,J,1,8); disc(1038,-164,224,8,13,A,1,8)
+  for u in (-176,-152):
+   d=1 if u==-152 else -1
+   line([(1046,u-d*3,211),(1046,u,208),(1046,u-d*3,205)],.7,W)
+ for t in (187,191,275,279,283):disc(1114-.245*t,s*t,201+.147*t,18,2,J,.5)
  rod((1072,s*151,225),(1044,s*286,243),17,T,3); disc(1044,s*289,243,13,15,K)
  line([(1105,s*164,230),(1105,s*182,155),(1080,s*219,119),(1047,s*264,104)],5,K)
  rod((1047,s*264,104),(1040,s*289,100),10,K,2,15)
@@ -182,7 +192,7 @@ for s in (-1,1):
  for i,(depth,k) in enumerate([(27,.08),(25,.36),(18,.69),(8,.93),(-7,1),(-12,.98),(-14,.91),(-12,.86),(-13,.45),(-14,.05)]):
   for j in range(count):
    a=tau*j/count; u=cos(a)*k; h=sin(a)*k*(1+.22*u)
-   v.append((1040+depth+8*u,s*(316+65*u),81-22*u+32*h)); q=i*count+j; l=i*count+(j+1)%count
+   v.append((1040+depth+3*u,s*(311+60*u),75-14*u+40*h)); q=i*count+j; l=i*count+(j+1)%count
    if i:f.append((q-count,l-count,l,q) if s>0 else (q,l,l-count,q-count))
  f.extend([tuple(range(count)),tuple(range(len(v)-count,len(v)))])
  mirror=mesh(v,f,K,0,True); mirror.data.materials.append(F)
@@ -190,7 +200,7 @@ for s in (-1,1):
  bm=bmesh.new(); bm.from_mesh(mirror.data); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(mirror.data); bm.free()
  for p in mirror.data.polygons:
   if max(p.vertices)>=8*count:p.material_index=1
- line([(1085,s*138,233),(1119,s*192,244),(1091,s*300,274)],4,A)
+ rod((1074,s*178,226),(1045,s*281,242),12,T,1)
  for j in range(3):line([(1070+j*9,s*144,245),(1165,s*87,274+j*7),(1132,s*67,386)],3,K)
 label('310',1251,120,393,26,W,.48)
 # End-view profiles: lateral coordinate, height in the side photograph
@@ -255,7 +265,7 @@ rod((1131,-52,266),(1131,52,266),12,A,2,n=8)
 for s in (-1,1):
  for x in (1117,1141):rod((x,s*44,286),(x,s*44,254),10,A,2); rod((x,s*44,254),(x,s*44,251),6,D,1,n=6)
  disc(1074,s*158,226,26,36,K,4); disc(1074,s*181,226,22,6,D)
- panel([(1060,197),(1078,195),(1083,209),(1064,210)],s*170,19,R,2)
+ panel([(1057,196),(1081,191),(1085,207),(1056,211)],s*170,17,R if s>0 else A,2)
  for i in range(9):disc(1067-i*2.5,s*(190+i*11),230+i*1.5,17.5,2,K,.5)
 group='Rider LCD'
 from mathutils import Matrix
@@ -277,15 +287,17 @@ bezel([(-43,-20),(43,-20),(43,20),(-43,20)],.6,1,lcd,.35)
 for u in (-62,62):rod(dash(u,-24,0),dash(u,-24,3),4,D,.6)
 printlcd('ODO',-31,16,4); printlcd('7483 mi',-13,10,8); printlcd('mph',-2,-7,4); printlcd('GEAR',20,-3,4); printlcd('rpm x 1000',-18,-26,4,A)
 def digit(num,u,v,k):
- for seg in {4:'bcfg',9:'abcdfg',6:'acdefg'}[num]:
+ for seg in {0:'abcdef',4:'bcfg',9:'abcdfg',6:'acdefg'}[num]:
   x,y={'a':(0,2),'b':(1,1),'c':(1,-1),'d':(0,-2),'e':(-1,-1),'f':(-1,1),'g':(0,0)}[seg]; tile(u+x*k,v+y*k,(.36 if x else 1.78)*k,(1.75 if x else .36)*k,1,ink)
-digit(4,-29,-4,4); digit(9,-18,-4,4); digit(6,31,-6,2.8)
+digit(0,-22,-4,4); printlcd('N',30,-5,16); printlcd('19:13',28,14,5)
+for s in (-1,1):
+ for j in range(3):printlcd(('ABS','N','<')[j] if s<0 else ('!','OIL','>')[j],s*56,-11+j*11,4,D)
 for i in range(12):
  tile(-38+i*6.8,-16,1,3,1,ink); printlcd(str(i),-36+i*6.8,-17,2.5)
 for i in range(6):tile(13,4+i*2.5,4,2,1,ink)
 printlcd('F',19,17,3); printlcd('E',19,4,3)
 # Ignition and key below the cluster
-rod((1145,0,277),(1145,0,247),17,K,2); rod((1145,0,247),(1145,0,244),12,A,1); rod((1145,0,244),(1134,0,222),4,D); disc(1134,0,222,10,9,R,2)
+rod((1145,0,277),(1145,0,247),17,K,2); rod((1145,0,247),(1145,0,244),12,A,1); rod((1145,0,244),(1134,0,231),9,K,1); rod((1134,0,231),(1131,0,228),6,A,1)
 rod((1084,133,224),(1084,133,182),18,D,2,n=8); rod((1084,133,182),(1084,133,177),20,K,1,n=8)
 op.object.camera_add(location=P(dash(0,-30,560))); rider=b.context.object; rider.name='Rider | dashboard close-up'; rider.rotation_euler=basis.to_euler(); rider.data.lens=48; rider.data.clip_start=.01
 group='Studio'
@@ -398,3 +410,32 @@ sc.view_settings.view_transform='Khronos PBR Neutral'
 sc.view_settings.exposure=-.65
 B.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.001,.066,.23,1)
 G.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value=.92
+group='Steering bridge'
+alloy=paint('Satin aluminium','cacdd1',.64,.36)
+for s in (-1,1):
+ rod((1110,s*42,270),(1106,s*42,231),15,D,2)
+ panel([(1074,215),(1136,215),(1136,234),(1074,234)],s*55,26,alloy,5)
+ for x in (1086,1125):
+  for z,r,m in [(214,10,D),(211,7,A),(210,4,J)]:rod((x,s*42,221),(x,s*42,z),r,m,1,n=6 if r<10 else 32)
+ for z,r,m in [(262,23,G),(257,22,alloy),(253,10,A),(252,7,D)]:rod((1123,s*94,278),(1123,s*94,z),r,m,1,n=6 if r<12 else 48)
+ rod((1123,s*94,279),(1090,0,279),21,alloy,3,n=8)
+ line([(1070,s*156,239),(1134,s*92,218),(1144,s*74,231),(1151,s*49,267)],4,K)
+ line([(1077,s*154,242),(1130,s*97,229),(1144,s*73,242),(1155,s*56,271)],3,T)
+panel([(1091,213),(1119,213),(1122,231),(1090,231)],38,76,alloy,4)
+for z,r,m in [(212,7,K),(211,6,A),(210,5,J),(209,3,B)]:rod((1105,0,218),(1105,0,z),r,m,.3)
+for z,r,m in [(258,18,D),(255,16,A),(254,6,K)]:rod((1089,0,284),(1089,0,z),r,m,1,n=6 if r==6 else 32)
+# Reservoir, boot collars, upper clamp fasteners and filler latch
+panel([(1064,182),(1107,182),(1111,229),(1067,229)],150,35,K,4)
+panel([(1061,178),(1110,178),(1110,186),(1061,186)],152,39,D,2)
+for s in (-1,1):
+ rod((1047,s*246,111),(1044,s*273,101),8,L,1,13)
+ for z,r,m in [(206,10,alloy),(205,7,D),(204,5,A),(203,3,J)]:rod((1123,s*42,222),(1123,s*42,z),r,m,.4,n=6 if r<6 else 32)
+ rod((1090,0,278),(1100,s*55,278),20,alloy,3,n=8)
+ line([(1123,s*94,270),(1126,s*109,242),(1101,s*145,221)],3,K)
+ for j in range(4):disc(1046+j*2,s*(276-j*6),242-j,18,1,J,.3)
+rod((895,0,250),(895,0,244),15,alloy,1,n=6)
+panel([(896,243),(914,243),(914,248),(896,248)],9,18,alloy,1)
+# Rider reference camera
+op.object.camera_add(location=P((430,0,-264))); cockpit=b.context.object; cockpit.name='Cockpit'
+cockpit.rotation_euler=(P((1050,0,259))-cockpit.location).to_track_quat('-Z','Y').to_euler(); cockpit.data.lens=30; cockpit.data.clip_start=.01
+sc.camera=profile
