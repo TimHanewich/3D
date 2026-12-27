@@ -7,7 +7,7 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
-PLACEMENTS = [(9.65, 2.25, 0), (13.45, 2.25, 0)]
+PLACEMENTS = [(1.2, 20.45, -148), (1.2, 28.0, -148)]
 DINING_CENTER = (23.9, 4.9)
 RECLINE = 39.0  # degrees above flat; set to 0 for sunbathing
 LENGTH, WIDTH, SEAT, HEIGHT = 78.75, 25.75, 47.25, 13.0

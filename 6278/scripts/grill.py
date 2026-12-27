@@ -7,7 +7,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 # Deck feet, yaw degrees (90 faces across the deck toward the pool).
-PARK = (1.65, 16.0, 90)
+PARK = (14.9, 5.3, 90)
 INCH = .0254
 NAME = 'HONOR_GRILL'
 TAG = 'honor_grill_generated'
