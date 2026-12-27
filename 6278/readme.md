@@ -19,3 +19,17 @@
     - Dishwasher: GDT670SYVFS
     - French-door refrigerator: GFE26JYMFS
 - Pics: https://imgur.com/a/SOYGuSW
+
+## To Change:
+- Chrome hardware inside
+- Roof tiles
+- Faucets in bathrooms
+- 3x6 subway tile: master shower and kitchen
+- 6x6 tile: kids bathroom
+- What is  the black trim and stuff?
+- Slider metal is black
+- Garage lights
+- Cabinet style (bathrooms, kitchen)
+- 8 ft doors
+- black gap in stairway in hallway?
+- Improve greenery behind home
