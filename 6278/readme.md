@@ -5,4 +5,5 @@
 - Accent = SkyDiving = (R: 198 G: 214 B: 215 LRV: 65)
 - Accent = Witchcraft = (R: 71 G: 76 B: 80 LRV: 7)
 
-## To Change
+## Possible Pool Furniture
+- [Lounge Chairs from walmart](https://www.walmart.com/ip/Noble-House-Bexley-Cushion-Acacia-Wood-Outdoor-Chaise-Lounge-Set-of-2-Teak-Cream/752363684?utm_medium=feed&utm_source=chatgpt.com&oppcref=ea26563c-833e-4efc-90ee-cc12b980eb32&sid=fcb2efb9-9217-4e39-b26a-0f083c5f6e1e)
