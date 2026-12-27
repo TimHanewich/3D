@@ -206,6 +206,72 @@ for s in (-1,1):
   face(x,p,d*24,K,4); face(x-d*3,[(s*(y+19)+(u-s*(y+19))*.86,z+(v-z)*.72) for u,v in p],d*5,F)
 rod((182,169,600),(175,169,597),24,A,2); rod((175,169,597),(173,169,596),18,J,1)
 rod((1220,0,260),(1196,0,242),46,K,4,n=8)
+# 360 reference pass
+group='Tank trim'
+# Colour the crown faces directly, avoiding a second intersecting shell.
+tank.data.materials.append(L)
+for i in range(len(stations)-1):
+ for j in (0,17):tank.data.polygons[i*18+j].material_index=1
+for r,h,m in [(40,251,K),(37,249,A),(28,248,D),(26,247,A)]:rod((895,0,261),(895,0,h),r,m,1)
+for j in range(6):
+ a=tau*j/6; x=895+33*cos(a); y=33*sin(a); rod((x,y,249),(x,y,247),2.5,D,.4,n=6)
+rod((895,0,247),(895,0,245),13,D,1,n=6)
+group='Side stand and transmission'
+rod((709,-104,777),(688,-156,827),15,K); bolt(691,-161,823,10)
+rod((691,-156,823),(631,-265,996),9,K,2); disc(631,-265,997,7,44,K)
+line([(653,-222,922),(616,-273,964),(631,-278,995)],3,K)
+line([(699-36*i/180+5*cos(i*tau/10),-167-65*i/180+5*sin(i*tau/10),825+103*i/180) for i in range(181)],1.4,A)
+panel([(267,688),(327,665),(610,681),(662,707),(596,720),(505,698)],-109,42,K,4)
+for s in (-1,1):
+ rod((296,-111,771+s*74),(712,-111,749+s*36),5,D)
+ for i in range(42):disc(296+i*10,-117,771-i*.53+s*(74-i*.91),3,4,A,.5,12)
+ rod((523,s*148,687),(492,s*161,605),9,A,2,n=8)
+ rod((683,s*155,804),(683,s*222,804),13,T,2,n=8)
+for j in range(23):
+ a=pi/2+pi*j/22; disc(296+74*cos(a),-111,771+74*sin(a),6,12,D); disc(296+74*cos(a),-118,771+74*sin(a),3,3,A)
+group='Rider controls'
+rod((1121,-102,288),(1121,102,288),18,A,3,n=8)
+rod((1131,-52,266),(1131,52,266),12,A,2,n=8)
+for s in (-1,1):
+ for x in (1117,1141):rod((x,s*44,286),(x,s*44,254),10,A,2); rod((x,s*44,254),(x,s*44,251),6,D,1,n=6)
+ disc(1074,s*158,226,26,36,K,4); disc(1074,s*181,226,22,6,D)
+ panel([(1060,197),(1078,195),(1083,209),(1064,210)],s*170,19,R,2)
+ for i in range(9):disc(1067-i*2.5,s*(190+i*11),230+i*1.5,17.5,2,K,.5)
+group='Rider LCD'
+from mathutils import Matrix
+ink=paint('LCD ink','192723'); lcd=paint('LCD silver sage','a2b6aa',.12,.33); glass=paint('Smoked bezel','22252b',.28,.15)
+# Rider right, screen up, outward normal
+basis=Matrix(((0,.8,-.6),(-1,0,0),(0,.6,.8)))
+def dash(u,v,d):
+ p=basis@Vector((u,v,d)); return (1174+p.x,-p.y,211-p.z)
+def bezel(poly,d,h,m,e=.5):
+ n=len(poly); verts=[dash(u,v,k) for k in (d-h,d) for u,v in poly]; faces=[tuple(reversed(range(n))),tuple(range(n,2*n))]+[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]; mesh(verts,faces,m,e)
+def tile(u,v,w,h,d,m):
+ bezel([(u-w/2,v-h/2),(u+w/2,v-h/2),(u+w/2,v+h/2),(u-w/2,v+h/2)],d,.45,m,.07)
+def printlcd(text,u,v,size,m=ink):
+ op.object.text_add(location=P(dash(u,v,1.1))); o=b.context.object; o.rotation_euler=basis.to_euler(); o.data.body=text; o.data.align_x='CENTER'; o.data.align_y='CENTER'; o.data.size=size*S; o.data.extrude=.00004; finish(o,m)
+outline=[(-83,-20),(-64,-39),(59,-39),(83,-19),(79,26),(65,36),(-65,36),(-80,26)]
+bezel(outline,-2,37,K,4); bezel([(u*.96,v*.91) for u,v in outline],0,4,glass,1.5)
+bezel([(-78,30),(78,30),(66,37),(-66,37)],15,23,K,2)
+bezel([(-43,-20),(43,-20),(43,20),(-43,20)],.6,1,lcd,.35)
+for u in (-62,62):rod(dash(u,-24,0),dash(u,-24,3),4,D,.6)
+printlcd('ODO',-31,16,4); printlcd('7483 mi',-13,10,8); printlcd('mph',-2,-7,4); printlcd('GEAR',20,-3,4); printlcd('rpm x 1000',-18,-26,4,A)
+def digit(num,u,v,k):
+ for seg in {4:'bcfg',9:'abcdfg',6:'acdefg'}[num]:
+  x,y={'a':(0,2),'b':(1,1),'c':(1,-1),'d':(0,-2),'e':(-1,-1),'f':(-1,1),'g':(0,0)}[seg]; tile(u+x*k,v+y*k,(.36 if x else 1.78)*k,(1.75 if x else .36)*k,1,ink)
+digit(4,-29,-4,4); digit(9,-18,-4,4); digit(6,31,-6,2.8)
+for i in range(12):
+ tile(-38+i*6.8,-16,1,3,1,ink); printlcd(str(i),-36+i*6.8,-17,2.5)
+for i in range(6):tile(13,4+i*2.5,4,2,1,ink)
+printlcd('F',19,17,3); printlcd('E',19,4,3)
+# Ignition and key below the cluster
+rod((1145,0,277),(1145,0,247),17,K,2); rod((1145,0,247),(1145,0,244),12,A,1); rod((1145,0,244),(1134,0,222),4,D); disc(1134,0,222,10,9,R,2)
+rod((1084,133,224),(1084,133,182),18,D,2,n=8); rod((1084,133,182),(1084,133,177),20,K,1,n=8)
+rod((1083,121,230),(1040,120,155),11,D,2); rod((1050,120,155),(1025,120,155),24,K,2)
+for s in (-1,1):
+ for t in (-1,1):
+  rod((1036,120,155),(1036,120+s*36,155+t*54),3,A); rod((1041,120+s*36,155+t*54),(1017,120+s*36,155+t*54),6,T,2,9)
+op.object.camera_add(location=P(dash(0,-30,560))); rider=b.context.object; rider.name='Rider | dashboard close-up'; rider.rotation_euler=basis.to_euler(); rider.data.lens=48; rider.data.clip_start=.01
 group='Studio'
 sc.world=b.data.worlds.new('Soft white'); sc.world.use_nodes=True; bg=sc.world.node_tree.nodes.get('Background'); bg.inputs[0].default_value=(.72,.72,.72,1); bg.inputs[1].default_value=.65
 op.mesh.primitive_plane_add(size=200,location=(0,0,-.002)); finish(b.context.object,W)
