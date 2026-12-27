@@ -210,7 +210,7 @@ for f in range(s.frame_end):
  y,yaw,pitch,roll=map(interp,range(4));X=x(y)+.96;ang=atan((x(y+.2)-x(y-.2))/.4)
  if y>135:
   a=min(pi/2,(y-135)*pi/14);X-=4.46*(1-cos(a))+max(0,y-142)*1.5;y=135+4.46*sin(a);ang=-a
- P.location=(X,y,1.54+.005*sin(f*.52));P.rotation_euler.z=-ang;cam.rotation_mode='ZXY';cam.rotation_euler=(radians(90-pitch+.12*sin(f*.37)),0,-radians(yaw));cam.rotation_euler.rotate_axis('Z',radians(roll));needle.rotation_euler.y=radians(-35.7+2.2*39*min(1,(s.frame_end-f-1)/150))
+ P.location=(X,y,1.54+.005*sin(f*.52));P.rotation_euler.z=-ang;cam.rotation_mode='XYZ';cam.rotation_euler=(radians(90-pitch+.12*sin(f*.37)),0,-radians(yaw));needle.rotation_euler.y=radians(-35.7+2.2*39*min(1,(s.frame_end-f-1)/150))
  for o in (P,cam,needle):o.keyframe_insert('rotation_euler',frame=f+1)
  P.keyframe_insert('location',frame=f+1)
 s.frame_set(1)
