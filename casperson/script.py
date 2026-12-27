@@ -142,18 +142,63 @@ for j in (-1,1):
  rod((j*.25,.5,-.41),(j*.405,.5,-.41),.019,black,P);rod((j*.13,.55,-.42),(j*.14,.59,-.316),.004,chrome,P);ball((j*.14,.59,-.316),(.011,.01,.017),silver,P)
  ball((j*.349,.47,-.41),(.055,.068,.042),black,P)
  for i in range(4):ball((j*(.315+i*.022),.49,-.389),(.011,.049,.027),white,P)
-box((-.265,.44,-.305),(.083,.019,.176),wood,P,.009);box((-.265,.43,-.305),(.079,.009,.17),black,P,.004)
+# Phone assembled below with the navigation overlay.
 shield=mat('Smoke acrylic',(.1,.17,.22));t=shield.node_tree;q=t.nodes.new('ShaderNodeBsdfTransparent');q.inputs[0].default_value=(.83,.87,.91,1);t.links.new(q.outputs[0],t.nodes.get('Material Output').inputs[0]);v=[];h=[]
 for i in range(49):
  a=i*pi/48;X=.25*cos(a);Y=.615-.045*cos(a)**2;v.extend([(X,Y,-.38),(X,Y,-.298+.09*sin(a))]);k=i*2
  if i:h.append((k-2,k,k+1,k-1));rod(v[-3],v[-1],.001,shield,P)
 obj('Windscreen',mesh('Screen',v,h,shield),parent=P)
-G=obj('Speedometer',None,(0,.436,-.37),P);G.rotation_euler.x=-.72
-for y,r,m in [(0,.105,chrome),(-.008,.099,white)]:ball((0,y,0),(r,.018,r*.88),m,G)
-for i in range(46):
- a=pi-i*pi/45;rod((.066*cos(a),-.028,.066*sin(a)),(.071*cos(a),-.028,.071*sin(a)),.0006,black,G)
- if not i%5:text(str(i*2),(.055*cos(a),-.029,.055*sin(a)),.009,black,G)
-text('Vespa',(0,-.03,.077),.011,black,G);text('106541',(0,-.03,-.024),.012,black,G);needle=obj('mph',None,(0,-.032,0),G);rod((0,0,0),(-.062,0,0),.0016,black,needle)
+# Instrument tooling in reference-image coordinates. Positive relief faces rider.
+G=obj('Vespa | instrument carrier',None,(0,.413,-.354),P);G.rotation_euler.x=-.70;G.scale=(.00051,)*3
+def pt(x,y,d):return (x-864,-d,692-y)
+def lit(n,c,power):
+ m=mat(n,c,.29);bs=m.node_tree.nodes.get('Principled BSDF');bs.inputs['Emission Color'].default_value=(*c,1);bs.inputs['Emission Strength'].default_value=power;return m
+amber=lit('Incandescent edging',(1,.31,.055),1.5);ink=lit('Amber printing',(.64,.13,.034),.55);lime=lit('Turn telltale',(.32,1,.032),5);dial=mat('Opaline insert',(.43,.43,.39),.4);porcelain=mat('Pearl fascia',(.61,.62,.6),.32,.15)
+def plate(name,path,d,m,passes=3):
+ for _ in range(passes):
+  path=[(a[0]*(1-t)+c[0]*t,a[1]*(1-t)+c[1]*t) for a,c in zip(path,path[1:]+path[:1]) for t in (.25,.75)]
+ o=obj(name,mesh(name,[pt(x,y,d) for x,y in path],[tuple(reversed(range(len(path))))],m),parent=G);return o
+def line(points,d,r,m):
+ for a,c in zip(points,points[1:]):rod(pt(*a,d),pt(*c,d),r,m,G)
+def dot(x,y,d,r,m,h=None):return ball(pt(x,y,d),(r,1.6,h or r),m,G)
+def label(st,x,y,d,size,m):return text(st,pt(x,y,d),size,m,G)
+outline=[(864,541),(929,553),(983,600),(1061,688),(977,819),(937,837),(791,837),(751,819),(667,688),(745,600),(799,553)]
+for scale,d,m in [(1.14,0,blue),(1.035,3,black),(1.012,5,chrome),(.985,7,silver),(.965,9,chrome),(.94,11,porcelain)]:
+ o=plate('Rolled bezel',[(864+(x-864)*scale,692+(y-692)*scale) for x,y in outline],d,m);mod=o.modifiers.new('Return lip','SOLIDIFY');mod.thickness=75 if not d else 3
+window=[(739,705),(750,653),(789,615),(851,612),(901,652),(934,620),(973,620),(998,644),(999,743),(982,769),(945,772),(912,753),(756,757)]
+for k,d,m in [(1.035,12,silver),(1,13,amber),(.968,14,dial)]:plate('Compound light well',[(869+(x-869)*k,692+(y-692)*k) for x,y in window],d,m)
+for X,Y,m in [(799,595,glass),(842,582,black),(886,582,glass),(930,595,lime)]:
+ dot(X,Y,13,17,silver,14);dot(X,Y,15,15,m,12);dot(X-4,Y-4,16,5,white if m==lime else silver,1.2)
+for X in (712,1017):dot(X,689,13,14,glass)
+# Hand drawn script and underline
+line([(860,594),(858,602),(863,613),(874,599),(864,611),(880,606),(875,611),(879,613),(890,605),(884,608),(890,611),(893,606),(889,616),(899,606),(902,610),(897,612),(911,606),(906,612),(914,606),(914,612),(924,612),(857,614)],15,1.4,blue)
+for i in range(91):
+ a=radians(198-2.2*i)
+ def polar(r):return (829+r*cos(a),703-r*sin(a))
+ line([polar(70 if i%5==0 else 75),polar(80)],16,1 if i%5==0 else .55,ink)
+ if i%10==0:label(str(i),*polar(62),17,13,ink)
+for i in range(0,141,20):
+ a=radians(198-2.2*i/1.609);label(str(i),829+42*cos(a),703-42*sin(a),17,8,ink)
+label('km/h',831,677,17,7,blue);label('MPH',779,739,17,7,blue)
+for X in (808,850):dot(X,700,16,4,glass)
+for i,ch in enumerate('106535'):
+ X=804+10*i;box(pt(X,730,16),(9.7,2,13),black if i<5 else white,G);label(ch,X,730,18,12,amber if i<5 else black)
+needle=obj('mph',None,pt(829,703,21),G);rod((10,0,-3),(-72,0,23),1.55,black,needle);dot(829,703,24,12,glass)
+for i in range(13):
+ a=radians(130+i*8);line([(957+r*cos(a),658-r*sin(a)) for r in (27,32)],16,.8,ink)
+label('F',936,635,17,9,black);label('E',936,681,17,9,black);line([(957,658),(922,657)],18,1.3,black);dot(957,658,20,8,glass)
+box(pt(959,727,16),(26,2,32),blue,G);plate('Piaggio diagonal',[(946,743),(972,711),(972,743)],18,white,0);label('P',954,721,19,16,white);label('PIAGGIO',964,738,19,4,blue)
+box(pt(829,789,14),(65,5,28),silver,G,2);box(pt(829,789,17),(59,2,23),glass,G);box(pt(885,793,17),(27,14,49),black,G,6)
+for j in (-1,1):
+ rod((j*.263,.53,-.395),(j*.367,.548,-.374),.004,chrome,P);ball((j*.367,.548,-.374),(.007,)*3,chrome,P);ball((j*.21,.5,-.396),(.019,.02,.029),black,P)
+# Illuminated navigation display, mounted to left bar
+phone=obj('Coastal navigation',None,(-.265,.416,-.30),P);phone.rotation_euler.x=-.4
+water=lit('Map sea',(.035,.54,.86),1);park=lit('Map park',(.44,.74,.16),.8);paper=lit('Map land',(.86,.79,.8),.8)
+box((0,0,0),(.084,.018,.176),black,phone,.008);box((0,-.009,0),(.076,.002,.157),paper,phone)
+obj('Map shoreline',mesh('Coast',[(-.038,-.0102,.078),(.035,-.0102,.078),(.013,-.0102,.027),(-.038,-.0102,-.045)],[(0,1,2,3)],water),parent=phone)
+ball((0,-.0104,-.03),(.037,.0003,.024),park,phone)
+for k in range(6):rod((.024,-.011,.04-k*.016),(.037,-.011,.044-k*.016),.00065,white,phone)
+rod((0,-.011,-.055),(.026,-.011,.042),.0015,white,phone);ball((0,-.013,-.024),(.003,.001,.004),red,phone);text('My Route     •     Search',(0,-.011,-.067),.005,blue,phone);rod((-.257,.45,-.39),(-.21,.5,-.41),.007,chrome,P)
 # distance, look right, downward pitch, roll. One reference per second.
 beats=[(0,7,13,0),(6,8,13,1),(12,9,13,2),(18,7,10,2),(24,0,12,0),(30,-13,13,-4),(36,-15,14,-5),(42,17,14,-5),(48,58,12,-3),(54,64,10,0),(60,66,10,2),(66,19,9,1),(72,16,9,0),(78,18,9,0),(84,20,9,0),(90,23,9,0),(96,27,9,0),(102,12,9,0),(108,7,9,0),(114,46,12,0),(120,15,13,-4),(126,0,9,0),(131,-15,14,0),(135,-27,11,0),(138,-48,13,-3),(140,-43,14,-5),(142,-22,23,-4),(144,-12,23,-4),(146,2,39,-6),(147,1,33,0)]
 s.frame_end=24*(len(beats)-1)+1
@@ -165,7 +210,7 @@ for f in range(s.frame_end):
  y,yaw,pitch,roll=map(interp,range(4));X=x(y)+.96;ang=atan((x(y+.2)-x(y-.2))/.4)
  if y>135:
   a=min(pi/2,(y-135)*pi/14);X-=4.46*(1-cos(a))+max(0,y-142)*1.5;y=135+4.46*sin(a);ang=-a
- P.location=(X,y,1.54+.005*sin(f*.52));P.rotation_euler.z=-ang;cam.rotation_mode='ZXY';cam.rotation_euler=(radians(90-pitch+.12*sin(f*.37)),0,-radians(yaw));cam.rotation_euler.rotate_axis('Z',radians(roll));needle.rotation_euler.y=.52*min(1,(s.frame_end-f-1)/130)
+ P.location=(X,y,1.54+.005*sin(f*.52));P.rotation_euler.z=-ang;cam.rotation_mode='ZXY';cam.rotation_euler=(radians(90-pitch+.12*sin(f*.37)),0,-radians(yaw));cam.rotation_euler.rotate_axis('Z',radians(roll));needle.rotation_euler.y=radians(-35.7+2.2*39*min(1,(s.frame_end-f-1)/150))
  for o in (P,cam,needle):o.keyframe_insert('rotation_euler',frame=f+1)
  P.keyframe_insert('location',frame=f+1)
 s.frame_set(1)
