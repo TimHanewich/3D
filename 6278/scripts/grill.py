@@ -1,4 +1,4 @@
-"""Run after pool.py. Monument Mesa four-burner, closed, parked for storage.
+"""Standalone Blender script. Monument Mesa four-burner, closed, parked for storage.
 Photo dimensions in inches. Interior, rear and small fittings are inferred.
 Move to a suitable open-air location per the grill manual before operating.
 """
@@ -11,10 +11,8 @@ PARK = (14.9, 5.3, 90)
 INCH = .0254
 NAME = 'HONOR_GRILL'
 TAG = 'honor_grill_generated'
-pool = bpy.data.collections.get('HONOR_POOL')
-bed = next((o for o in pool.all_objects if o.name.startswith('Pool | deck bed with open basin')), None) if pool else None
-if bed is None:
-    raise RuntimeError('Run pool.py first.')
+# Default 33 ft deck centered on the 10.06 m house, at rear slab height.
+anchor = Matrix.Translation(((10.06 - 33 * .3048) / 2, 17.04, 0.18))
 old = bpy.data.collections.get(NAME)
 if old and (not old.get(TAG) or old.children or any(not ob.get(TAG) for ob in old.objects)):
     raise RuntimeError('Rename the existing grill collection before rebuilding.')
@@ -153,6 +151,6 @@ grill = bpy.data.objects.new('Monument Mesa | 53 x 22 x 45.5 in',mesh)
 grill[TAG] = True
 group.objects.link(grill)
 x,y,yaw = PARK
-grill.matrix_world = bed.matrix_world @ Matrix.Translation((x*.3048,y*.3048,-.006*.3048)) @ Matrix.Rotation(math.radians(yaw),4,'Z')
+grill.matrix_world = anchor @ Matrix.Translation((x*.3048,y*.3048,-.006*.3048)) @ Matrix.Rotation(math.radians(yaw),4,'Z')
 bpy.context.view_layer.update()
 print('Grill bounds in inches:',bounds,'faces:',len(faces))

@@ -1,4 +1,4 @@
-"""Run after honor.py and pool.py. Two chaises and a six-seat lanai dining set.
+"""Standalone Blender script. Two chaises and a six-seat lanai dining set.
 Dining center in deck feet; long edge parallel to the sliding doors.
 Product dimensions in inches; positions in deck feet (head-end center, yaw).
 Yaw zero faces the pool (+Y). Recline, joinery and finish estimated from photos.
@@ -17,11 +17,8 @@ INCH, FT = 0.0254, 0.3048
 NAME = 'HONOR_POOL_FURNITURE'
 TAG = 'honor_chaise_generated'
 
-pool = bpy.data.collections.get('HONOR_POOL')
-bed = next((o for o in pool.all_objects if o.name.startswith('Pool | deck bed with open basin')), None) if pool else None
-if bed is None:
-    raise RuntimeError('Run pool.py before pool_furniture.py.')
-anchor = bed.matrix_world.copy()
+# Default 33 ft deck centered on the 10.06 m house, at rear slab height.
+anchor = Matrix.Translation(((10.06 - 33 * FT) / 2, 17.04, 0.18))
 old = bpy.data.collections.get(NAME)
 if old and (not old.get(TAG) or old.children or any(not o.get(TAG) for o in old.objects)):
     raise RuntimeError('Furniture collection contains unrelated data; rename it first.')
