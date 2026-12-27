@@ -53,7 +53,7 @@ REFERENCE / LIMITATIONS
   rear treads pass below the floor plate, preserving the straight master/loft
   wall and full-width reach-in closet. The powder room occupies the space below
   the high front treads, with clipped partitions and a sloping ceiling. Room
-  sizes remain approximate; brochure dimensions are reference metadata only.
+  targets use wall faces before trim; see CLEAR_SPANS. Not surveyed dimensions.
   Shared floor plate and finishes have one aligned, genuinely open stairwell.
   User stair revision: carpeted treads, risers, nosings and upper landing; solid
   drywall half-walls replace the flight and loft-edge balusters/wood rails.
@@ -146,22 +146,31 @@ INTERIOR_FLOOR_Z = FF + 0.018
 INTERIOR_CEILING_Z = INTERIOR_FLOOR_Z + (9 + 4 / 12) * 0.3048
 # Traced from honor_page-0002.jpg and fitted to the existing exterior footprint.
 # These partitions/finishes are visual approximations, not construction drawings.
-GARAGE_EXTENSION_X = 3.70
-GARAGE_REAR_Y = 10.25
-SERVICE_REAR_Y = 12.05
-FOYER_X = 7.45
+# Brochure targets are clear wall-face spans (not casing or baseboard).
+INCH = 0.0254
+LINING = 0.205
+GARAGE_SIDE = (GARAGE_W - 220 * INCH) / 2  # inferred side assemblies, including finish
+HALF_WALL = INTERIOR_WALL_T / 2
+DEN_SIDE_T = 0.095  # inferred den/foyer divider
+GARAGE_EXTENSION_X = LINING + 136 * INCH + HALF_WALL
+GARAGE_BAY_END = 0.135 + 241 * INCH  # rear of door recess to rear of main bay
+MUD_WALL_Y = GARAGE_BAY_END + 157 * INCH + 0.095
+DEN_REAR_Y = FRONT + LINING + 148 * INCH + HALF_WALL  # den/cafe boundary
+SERVICE_REAR_Y = BACK - LINING - 186 * INCH - HALF_WALL
+FOYER_X = GARAGE_EXTENSION_X + HALF_WALL + 140 * INCH + DEN_SIDE_T / 2
 # den.png: enclose the former leisure room; double doors open into the den
 # near the cafe end of the foyer. Width/height inferred to fit the existing shell.
 DEN_DOOR_WIDTH = 1.50
 DEN_DOOR_HEIGHT = 2.13
 DEN_DOOR_REAR_MARGIN = 0.20
 DEN_DOORS_OPEN = True            # Static 90-degree inward leaves; False closes both
-DEN_DOOR_Y1 = GARAGE_REAR_Y - DEN_DOOR_REAR_MARGIN
+DEN_DOOR_Y1 = DEN_REAR_Y - DEN_DOOR_REAR_MARGIN
 DEN_DOOR_Y0 = DEN_DOOR_Y1 - DEN_DOOR_WIDTH
-assert FRONT + 0.205 < DEN_DOOR_Y0 < DEN_DOOR_Y1 < GARAGE_REAR_Y
+assert FRONT + 0.205 < DEN_DOOR_Y0 < DEN_DOOR_Y1 < DEN_REAR_Y
 assert 0.10 < DEN_DOOR_WIDTH / 2 - 0.027
 assert DEN_DOOR_HEIGHT < INTERIOR_CEILING_Z - INTERIOR_FLOOR_Z
-STAIR_X0, STAIR_X1 = 8.82, W - 0.205
+STAIR_X0 = FOYER_X + DEN_SIDE_T / 2 + 55 * INCH + HALF_WALL
+STAIR_X1 = W - LINING
 STAIR_Y0, STAIR_Y1 = 7.55, 12.07  # upper/front arrival to lower/rear foot, traced from plan
 # window.png: first-floor side window just beyond the lower/rear stair foot.
 # X = W in the brochure frame; the house-wide mirror puts it on the left.
@@ -187,7 +196,7 @@ assert isinstance(STAIR_RISERS, int) and STAIR_RISERS > 1
 assert STAIR_SOFFIT_THICKNESS > 0.025
 POWDER_REAR_Y = 8.68             # Powder room extends beneath the high end of the flight
 assert 0 < GARAGE_EXTENSION_X < GARAGE_W < FOYER_X < STAIR_X0 < STAIR_X1 < W
-assert FRONT < GARAGE_REAR_Y < SERVICE_REAR_Y < BACK
+assert FRONT < DEN_REAR_Y < SERVICE_REAR_Y < BACK
 assert INTERIOR_FLOOR_Z < INTERIOR_CEILING_Z < UPPER_FLOOR
 
 
@@ -203,20 +212,21 @@ SECOND_FLOOR_Z = UPPER_FLOOR + 0.018
 SECOND_CEILING_Z = SECOND_FLOOR_Z + (8 + 8 / 12) * 0.3048
 # The low rear steps are beneath the upper floor, not inside its opening.
 # This keeps the master/loft boundary straight, as drawn in the main plan.
-STAIR_HOLE = (STAIR_X0 - 0.04, STAIR_Y0, STAIR_X1 + 0.02, 11.39)
+UP_MASTER_FRONT = FRONT + LINING + 192 * INCH + HALF_WALL
+STAIR_HOLE = (STAIR_X0 - 0.01, STAIR_Y0, STAIR_X1 + 0.02,
+              UP_MASTER_FRONT - HALF_WALL - 0.01)
 STAIR_LANDING = (STAIR_X0, STAIR_Y0 - 0.90, STAIR_X1, STAIR_Y0)
-# Main upper plan with the user's masterbath.png upgrade. These centerlines
-# are fitted to the FH-1 shell; they are not exact brochure room dimensions.
-UP_BED_X = 3.60
-UP_SUITE_X = 5.64
-UP_BATH2_X = 5.35
-UP_BED2_REAR = 9.72
-UP_CLOSET_SPLIT = 10.40
-UP_BED3_CLOSET_REAR = 11.10
-UP_HALL_REAR = 10.82
+# Size bedrooms to closet fronts. Loft width ends at the guard's near face.
+UP_BED_X = LINING + 134 * INCH + HALF_WALL
+UP_SUITE_X = W - LINING - 165 * INCH - HALF_WALL
+UP_BATH2_X = STAIR_HOLE[0] - INTERIOR_WALL_T - 132 * INCH - HALF_WALL
+UP_BED2_REAR = FRONT + LINING + 130 * INCH + HALF_WALL
+UP_BED3_REAR = 14.60
+UP_BED3_CLOSET_REAR = UP_BED3_REAR - 129 * INCH - INTERIOR_WALL_T
+UP_CLOSET_SPLIT = (UP_BED2_REAR + UP_BED3_CLOSET_REAR) / 2
+UP_HALL_REAR = UP_BED2_REAR + 1.10
 UP_UTILITY_REAR = 12.85
 UP_HVAC_REAR = 13.95
-UP_BED3_REAR = 14.60
 # masterbath.png upgrade: rear WC beside the widened rear shower.
 # Coordinates remain in the unmirrored brochure frame; dimensions inferred.
 UP_MASTER_WC_FRONT = 15.95
@@ -228,10 +238,9 @@ UP_MASTER_BATH_WINDOW_Z = 5.07
 UP_MASTER_BATH_WINDOW_H = 0.69
 UP_WIC_X = 2.55                 # Upgrade: closet entry jogs around the rear WC
 UP_REACHIN_X = 2.42
-UP_MASTER_FRONT = 11.50
 UP_MASTER_CLOSET_X = 6.85
 UP_MASTER_CLOSET_END_X = W - 0.205
-UP_MASTER_CLOSET_REAR = UP_MASTER_FRONT + 0.72
+UP_MASTER_CLOSET_REAR = BACK - LINING - 181 * INCH - HALF_WALL
 # User revision: central upward-recessed tray over the main sleeping area.
 # Border is user specified; rise is inferred; closet and entry remain flat.
 MASTER_CEILING_RECESS_RISE = 0.3048   # 12 inches above the existing ceiling
@@ -279,6 +288,28 @@ def stair_underside_z(y):
 def under_stair_ceiling(y):
     return min(INTERIOR_CEILING_Z, stair_underside_z(y))
 
+
+# Wall faces, excluding trim. Foyer depth ends at the open cafe transition.
+CLEAR_SPANS = {
+    'Den': (FOYER_X - DEN_SIDE_T / 2 - GARAGE_EXTENSION_X - HALF_WALL,
+            DEN_REAR_Y - HALF_WALL - FRONT - LINING),
+    'Foyer width': (STAIR_X0 - HALF_WALL - FOYER_X - DEN_SIDE_T / 2,),
+    'Garage': (GARAGE_W - 2 * GARAGE_SIDE, GARAGE_BAY_END - 0.135),
+    'Rear bay': (GARAGE_EXTENSION_X - HALF_WALL - LINING, MUD_WALL_Y - 0.095 - GARAGE_BAY_END),
+    'Kitchen depth': (BACK - LINING - SERVICE_REAR_Y - HALF_WALL,),
+    'Bedroom 2': (UP_BED_X - HALF_WALL - LINING, UP_BED2_REAR - HALF_WALL - FRONT - LINING),
+    'Bedroom 3': (UP_BED_X - HALF_WALL - LINING, UP_BED3_REAR - UP_BED3_CLOSET_REAR - INTERIOR_WALL_T),
+    'Master': (W - LINING - UP_SUITE_X - HALF_WALL, BACK - LINING - UP_MASTER_CLOSET_REAR - HALF_WALL),
+    'Loft': (STAIR_HOLE[0] - INTERIOR_WALL_T - UP_BATH2_X - HALF_WALL,
+             UP_MASTER_FRONT - HALF_WALL - FRONT - LINING),
+}
+for room, inches in {'Den': (140, 148), 'Foyer width': (55,), 'Garage': (220, 241),
+                     'Rear bay': (136, 157),
+                     'Kitchen depth': (186,), 'Bedroom 2': (134, 130), 'Bedroom 3': (134, 129),
+                     'Master': (165, 181), 'Loft': (132, 192)}.items():
+    assert all(abs(m / INCH - target) < 0.01 for m, target in zip(CLEAR_SPANS[room], inches)), room
+assert STAIR_X1 - STAIR_X0 - HALF_WALL >= 36 * INCH
+assert UP_BATH2_X - UP_BED_X - INTERIOR_WALL_T > 1.55
 
 # Geometric sanity checks, not building-code or structural certification.
 # Evaluate before clearing the previously generated collection.
@@ -615,14 +646,17 @@ def intervals_without_openings(length, openings, z0, z1):
     return spans
 
 
-def wall(facade, bottom, top, openings=(), lap=False):
+def wall(facade, bottom, top, openings=(), lap=False, inside=LINING):
+    # Only the two blank garage returns have a nonstandard inside face.
+    core = inside - 0.015
+    assert core > 0 and (inside == LINING or not openings)
     # Shell subdivided at opening boundaries: genuine recesses, no wall over glass.
     levels = sorted(set([bottom, top] + [max(bottom, min(top, v))
                     for op in openings for v in (op['z'], op['z'] + op['h'])]))
     geo = Geometry()
     for low, high in zip(levels[:-1], levels[1:]):
         for l, r in intervals_without_openings(facade.length, openings, low, high):
-            facade.solid(geo, l, r, -0.19, 0, low, high)
+            facade.solid(geo, l, r, -core, 0, low, high)
     geo.finish(facade.name + ' | closed exterior shell', M['siding'] if lap else M['stucco'])
     ground_level = bottom < UPPER_FLOOR - 0.1
     lined = BUILD_FIRST_FLOOR if ground_level else BUILD_SECOND_FLOOR
@@ -636,10 +670,10 @@ def wall(facade, bottom, top, openings=(), lap=False):
             if high <= low:
                 continue
             for l, r in intervals_without_openings(facade.length, openings, low, high):
-                facade.solid(lining, l, r, -0.205, -0.19, low, high)
+                facade.solid(lining, l, r, -inside, -core, low, high)
         for l, r in intervals_without_openings(facade.length, openings,
                                                floor_z, floor_z + 0.10):
-            facade.solid(skirting, l, r, -0.218, -0.205,
+            facade.solid(skirting, l, r, -inside - 0.013, -inside,
                          floor_z, floor_z + 0.10)
         lining.finish('Interior | ' + facade.name + ' drywall lining', M['int_wall'])
         skirting.finish('Interior | ' + facade.name + ' baseboard', M['int_trim'])
@@ -984,11 +1018,11 @@ else:
 front_garage = Facade('Garage front', (0, 0), (1, 0), (0, -1), GARAGE_W)
 wall(front_garage, FF, GARAGE_EAVE,
      [opening('two-car sectional door', GARAGE_W / 2, 4.8768, FF, 2.18, 'garage')], lap=True)
-wall(Facade('Garage left', (0, 0), (0, 1), (-1, 0), FRONT), FF, GARAGE_EAVE)
-wall(Facade('Garage right return', (GARAGE_W, 0), (0, 1), (1, 0), FRONT), FF, GARAGE_EAVE)
+wall(Facade('Garage left', (0, 0), (0, 1), (-1, 0), FRONT), FF, GARAGE_EAVE, inside=GARAGE_SIDE)
+wall(Facade('Garage right return', (GARAGE_W, 0), (0, 1), (1, 0), FRONT), FF, GARAGE_EAVE, inside=GARAGE_SIDE)
 entry = Facade('Recessed entry', (GARAGE_W, FRONT), (1, 0), (0, -1), W - GARAGE_W)
 wall(entry, FF, UPPER_FLOOR,
-     [opening('den window', 0.93, 0.92, FF + 0.58, 1.52),
+     [opening('den window', (FOYER_X - DEN_SIDE_T / 2 - GARAGE_W) / 2, 0.92, FF + 0.58, 1.52),
       opening('front entrance', entry_center_x - GARAGE_W, 0.965, FF, 2.44, 'entry')], lap=True)
 wall(Facade('Left main lower', (0, FRONT), (0, 1), (-1, 0), BACK - FRONT), FF, UPPER_FLOOR)
 # Facade coordinates start at FRONT; wall() cuts both shell and interior lining
@@ -1375,26 +1409,34 @@ def build_first_floor():
     # The brochure explicitly labels the deep rear-left bay as GARAGE, not a den.
     # Preserve its connection to the projecting two-car garage; do not insert
     # a wall across the complete FRONT line.
-    interior_partition('garage to den', (GARAGE_EXTENSION_X, FRONT),
-                       (GARAGE_EXTENSION_X, SERVICE_REAR_Y), thickness=0.19)
-    interior_partition('garage to recessed den front', (GARAGE_EXTENSION_X, FRONT),
-                       (GARAGE_W, FRONT), thickness=0.19)
-    interior_partition('garage rear mud entry', (inset, GARAGE_REAR_Y),
-                       (GARAGE_EXTENSION_X, GARAGE_REAR_Y), [(0.60, 0.86, 2.13)], thickness=0.19)
+    interior_partition('garage to den', (GARAGE_EXTENSION_X, GARAGE_BAY_END),
+                       (GARAGE_EXTENSION_X, SERVICE_REAR_Y))
+    # Align the inside of the recessed wall with the den window wall.
+    inside = FRONT + inset
+    front_mid = (GARAGE_BAY_END + inside) / 2
+    interior_partition('garage to recessed den front', (GARAGE_EXTENSION_X, front_mid),
+                       (GARAGE_W, front_mid), thickness=inside - GARAGE_BAY_END)
+    # Return across the short offset between the garage side and the den.
+    return_y = (FRONT + GARAGE_BAY_END) / 2
+    interior_partition('garage corner return', (GARAGE_W - GARAGE_SIDE, return_y),
+                       (GARAGE_W, return_y), thickness=GARAGE_BAY_END - FRONT)
+    interior_partition('garage rear mud entry', (inset, MUD_WALL_Y),
+                       (GARAGE_EXTENSION_X, MUD_WALL_Y), [(0.60, 0.86, 2.13)], thickness=0.19)
     interior_partition('service rooms to kitchen', (inset, SERVICE_REAR_Y),
                        (GARAGE_EXTENSION_X, SERVICE_REAR_Y), [(0.64, 0.92, 2.13)])
-    interior_partition('pantry side', (1.95, GARAGE_REAR_Y),
+    interior_partition('pantry side', (1.95, MUD_WALL_Y),
                        (1.95, SERVICE_REAR_Y), [(0.27, 0.83, 2.13)])
     # den.png replaces the old wide leisure-to-cafe opening with a solid wall.
     # End the rear wall at the den/foyer junction: the foyer stays open to cafe.
-    interior_partition('den rear enclosure', (GARAGE_EXTENSION_X, GARAGE_REAR_Y),
-                       (FOYER_X, GARAGE_REAR_Y))
+    interior_partition('den rear enclosure', (GARAGE_EXTENSION_X, DEN_REAR_Y),
+                       (FOYER_X, DEN_REAR_Y))
     interior_partition('den to foyer double doorway', (FOYER_X, FRONT + inset),
-                       (FOYER_X, GARAGE_REAR_Y),
-                       [(DEN_DOOR_Y0 - FRONT - inset, DEN_DOOR_WIDTH, DEN_DOOR_HEIGHT)])
+                       (FOYER_X, DEN_REAR_Y),
+                       [(DEN_DOOR_Y0 - FRONT - inset, DEN_DOOR_WIDTH, DEN_DOOR_HEIGHT)],
+                       thickness=DEN_SIDE_T)
     # Both leaves swing into the room (-X before the house-wide mirror), never
     # into the foyer. A single clear opening has no central post or backing slab.
-    hinge_x = FOYER_X - half - 0.025
+    hinge_x = FOYER_X - DEN_SIDE_T / 2 - 0.025
     leaf_width = DEN_DOOR_WIDTH / 2 - 0.027
     for label, hinge_y, closed_direction in (
             ('front', DEN_DOOR_Y0 + 0.025, (0, 1, 0)),
@@ -1411,7 +1453,7 @@ def build_first_floor():
     interior_partition('powder rear beneath flight', (STAIR_X0, POWDER_REAR_Y),
                        (W - inset, POWDER_REAR_Y), under_stairs=True)
     interior_partition('enclosed front stair side', (STAIR_X0, POWDER_REAR_Y),
-                       (STAIR_X0, GARAGE_REAR_Y), under_stairs=True)
+                       (STAIR_X0, DEN_REAR_Y), under_stairs=True)
     if BUILD_FIRST_FLOOR_CEILINGS:
         # Close the powder ceiling beneath the high treads, not across the hole.
         # The structural floor covers the rest of the room toward the entry.
@@ -1433,25 +1475,26 @@ def build_first_floor():
     # User flooring revision: reuse the former upstairs oak plank material,
     # board size and stagger downstairs, including kitchen, foyer and powder.
     # Preserve room masks, finished elevations and the concrete garage bay.
-    den = (GARAGE_EXTENSION_X + 0.095, FRONT + 0.095, FOYER_X, GARAGE_REAR_Y)
-    garage = (inset, FRONT, GARAGE_EXTENSION_X + 0.095, GARAGE_REAR_Y + 0.095)
+    den = (GARAGE_EXTENSION_X + half, inside, FOYER_X, DEN_REAR_Y)
+    garage = (inset, FRONT, GARAGE_EXTENSION_X + half, MUD_WALL_Y + 0.095)
+    den_front = (GARAGE_EXTENSION_X + half, FRONT, GARAGE_W, inside)
     interior_floor('kitchen cafe great room foyer powder and service rooms',
-                   (inset, FRONT, W - inset, BACK - inset), wood=True, holes=(den, garage))
+                   (inset, FRONT, W - inset, BACK - inset), wood=True, holes=(den, garage, den_front))
     interior_floor('den', den, wood=True)
     box('Interior | garage rear extension floor finish',
-        (inset, FRONT, FF), (GARAGE_EXTENSION_X - 0.095, GARAGE_REAR_Y - 0.095, FF + 0.004),
+        (inset, FRONT, FF), (GARAGE_EXTENSION_X - half, MUD_WALL_Y - 0.095, FF + 0.004),
         M['concrete'])
-    box('Interior | garage access threshold', (0.805, GARAGE_REAR_Y - 0.10, FF),
-        (1.665, GARAGE_REAR_Y + 0.11, z), M['int_counter'])
+    box('Interior | garage access threshold', (0.805, MUD_WALL_Y - 0.10, FF),
+        (1.665, MUD_WALL_Y + 0.11, z), M['int_counter'])
 
     # Door leaves are separate solids; toggling the switch closes these leaves
     # without ever filling their wall openings with hidden shadow/backing panels.
     open_doors = FIRST_FLOOR_OPEN_DOORS
     interior_door_leaf('Interior | garage service door',
-                       (0.83, GARAGE_REAR_Y + 0.10, z + 0.01),
+                       (0.83, MUD_WALL_Y + 0.10, z + 0.01),
                        (0, 1, 0) if open_doors else (1, 0, 0), 0.81, 2.09, M['int_trim'])
     interior_door_leaf('Interior | pantry door',
-                       (1.95 + half + 0.025, GARAGE_REAR_Y + 1.075, z + 0.01),
+                       (1.95 + half + 0.025, MUD_WALL_Y + 1.075, z + 0.01),
                        (1, 0, 0) if open_doors else (0, -1, 0), 0.78, 2.09, M['int_trim'])
     interior_door_leaf('Interior | powder bath door',
                        (STAIR_X0 + half + 0.025, FRONT + inset + 0.685, z + 0.01),
@@ -1489,7 +1532,7 @@ def build_first_floor():
     # Continue the cafe-facing enclosure from its old endpoint to the foot.
     # Follow the actual first-step underside (which meets the finished floor),
     # rather than a full-width block that would obstruct the stair entrance.
-    side_start = GARAGE_REAR_Y
+    side_start = DEN_REAR_Y
     first_step_front = STAIR_Y1 - going
     assert POWDER_REAR_Y < side_start < first_step_front
     side_x = STAIR_X0 - half
@@ -1740,7 +1783,7 @@ def build_first_floor_fixtures():
 
     # Shelves in the unlabelled service enclosure are an inferred pantry fit-out.
     for height in (0.35, 0.75, 1.15, 1.55, 1.95):
-        box('Interior | pantry shelving', (3.27, GARAGE_REAR_Y + 0.09, z + height),
+        box('Interior | pantry shelving', (3.27, MUD_WALL_Y + 0.09, z + height),
             (GARAGE_EXTENSION_X - 0.10, SERVICE_REAR_Y - 0.09, z + height + 0.024), M['int_trim'])
     box('Interior | service vestibule bench', (0.23, 11.25, z + 0.39),
         (0.65, 11.94, z + 0.44), M['int_wood'])
@@ -2051,7 +2094,9 @@ def build_second_floor_fixtures():
     upper_toilet('bath 2 WC', (UP_BATH2_X - 0.12, 7.90), (0, 1))
 
     # Real recessed tub, rather than a solid block occupying its bathing space.
-    f = Facade('Interior | Upper | bath 2 tub', (3.70, FRONT + 0.24), (1, 0), (0, 1), 1.55)
+    tub_x = (UP_BED_X + UP_BATH2_X - 1.55) / 2
+    assert tub_x > UP_BED_X + HALF_WALL
+    f = Facade('Interior | Upper | bath 2 tub', (tub_x, FRONT + 0.24), (1, 0), (0, 1), 1.55)
     g = Geometry()
     for a, b, c, d in ((0, 0, 0.09, 0.75), (1.46, 0, 1.55, 0.75),
                         (0.09, 0, 1.46, 0.09), (0.09, 0.66, 1.46, 0.75)):
@@ -2119,11 +2164,15 @@ def build_second_floor_fixtures():
     interior_tube('Upper | master shower head', (sx0 + 0.005, shower_y, z + 2.0),
                   (sx0 + 0.22, shower_y, z + 2.0), 0.055, M['int_steel'])
 
-    upper_shelf('bedroom 2 closet', (0.27, 10.05, 2.34, 10.32), (0.32, 10.02), (2.29, 10.02))
-    upper_shelf('bedroom 3 closet', (0.27, 10.48, 2.34, 10.75), (0.32, 10.78), (2.29, 10.78))
-    upper_shelf('master reach-in', (UP_MASTER_CLOSET_X + 0.08, 11.59,
-                                  UP_MASTER_CLOSET_END_X - 0.08, 11.92),
-                (UP_MASTER_CLOSET_X + 0.12, 11.95), (UP_MASTER_CLOSET_END_X - 0.12, 11.95))
+    for number, sign in ((2, -1), (3, 1)):
+        near, far = sorted(UP_CLOSET_SPLIT + sign * d for d in (0.08, 0.35))
+        rod_y = UP_CLOSET_SPLIT + sign * 0.38
+        upper_shelf('bedroom %d closet' % number, (0.27, near, 2.34, far),
+                    (0.32, rod_y), (2.29, rod_y))
+    y = UP_MASTER_FRONT
+    upper_shelf('master reach-in', (UP_MASTER_CLOSET_X + 0.08, y + 0.09,
+                                   UP_MASTER_CLOSET_END_X - 0.08, y + 0.42),
+                (UP_MASTER_CLOSET_X + 0.12, y + 0.45), (UP_MASTER_CLOSET_END_X - 0.12, y + 0.45))
     upper_shelf('walk-in side', (0.25, 14.74, 0.65, BACK - 0.26),
                 (0.69, 14.85), (0.69, BACK - 0.60))
     # Rear storage stops at the new WC wall, not the wider closet entry leg.
@@ -2172,9 +2221,9 @@ def build_second_floor():
         ('bedroom 3 and service spine', (bx, UP_HALL_REAR), (bx, UP_BED3_REAR), ()),
         ('bedroom 3 rear', (inset, UP_BED3_REAR), (bx, UP_BED3_REAR), ()),
         ('utility hall entry', (bx, UP_HALL_REAR), (sx, UP_HALL_REAR),
-         ((1.12, 0.78, 'swing', True, 1),)),
+         ((sx - bx - 0.92, 0.78, 'swing', True, 1),)),
         ('HVAC service entry', (bx, UP_UTILITY_REAR), (sx, UP_UTILITY_REAR),
-         ((1.08, 0.80, 'swing', True, 1),)),
+         ((sx - bx - 0.96, 0.80, 'swing', True, 1),)),
         # Upgrade: vanity backs onto HVAC; no old WC wall across the bath.
         ('HVAC to master vanity', (bx, UP_HVAC_REAR), (sx, UP_HVAC_REAR), ()),
         ('suite service and bath boundary', (sx, UP_HALL_REAR), (sx, rear),
