@@ -1881,8 +1881,10 @@ def build_first_floor_fixtures():
         fronts.finish('Interior | kitchen %s %d' % (name, index), M['int_trim'], 0.001)
         pulls.finish('Interior | kitchen base pulls %d' % index, M['chrome'])
         upper_pair('kitchen 42 inch upper %d' % index, 0.21, y0, y1, upper_base, upper_top, 0.36)
-        box('Interior | kitchen backsplash %d' % index,
-            (0.207, y0, counter_z), (0.225, y1, upper_base), M['int_tile'])
+    # One continuous running bond through the range bay. The last courses
+    # tuck behind the uppers and stop at the underside of the GE microwave.
+    tile_wall('Interior | kitchen backsplash', (LINING + .009, start), (0,1), (1,0),
+              end-start, counter_z, 3, top=z + 1.955 - 16.38*INCH)
     if BUILD_LIGHT_TRIM:
         # Two slim channels just behind the door fronts. Only the underside
         # emits, with a matching downward area light along each run.
@@ -2324,11 +2326,10 @@ def build_master_shower_tile_floor(name, rect, floor_z):
     COL['master_shower_floor'] = '2 x 2 inch modeled tiles with recessed grout; no insert pan'
 
 
-def tile_wall(name, origin, along, inward, length, base, inches, mask=None):
+def tile_wall(name, origin, along, inward, length, base, inches, mask=None, top=SECOND_CEILING_Z):
     # Local depth zero is the glazed face. Backing spans to the existing wall.
     f = Facade(name, origin, along, inward, length)
     joint, width, height = .0025, 6*INCH, inches*INCH
-    top = SECOND_CEILING_Z
     def pieces(rect):
         return subtract_rect(rect, mask) if mask else [rect]
     bed, tiles = Geometry(), Geometry()
