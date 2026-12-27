@@ -139,6 +139,7 @@ BUILD_FIRST_FLOOR = True
 BUILD_FIRST_FLOOR_CEILINGS = True  # Upper-floor support remains when floor 2 is on
 BUILD_FIRST_FLOOR_FIXTURES = True  # Kitchen, pantry shelves and powder fixtures
 TRASH_OPEN = 0.0                 # 0 closed, 1 fully extended into the working aisle
+UNDER_CABINET_STRENGTH = 32.0   # Warm LED strips; 0 turns off emission
 BUILD_LIGHT_TRIM = True          # Fixture meshes, no Blender light sources
 BUILD_COACH_LIGHTS = True        # Pair marked at the garage on the electrical plan
 assert 0 <= TRASH_OPEN <= 1
@@ -1680,6 +1681,22 @@ def build_first_floor_fixtures():
         upper_pair('kitchen 42 inch upper %d' % index, 0.21, y0, y1, upper_base, upper_top, 0.36)
         box('Interior | kitchen backsplash %d' % index,
             (0.207, y0, counter_z), (0.225, y1, upper_base), M['int_tile'])
+    if BUILD_LIGHT_TRIM:
+        # Two slim channels just behind the door fronts. Only the underside
+        # emits, so Cycles lights the counters without extra light objects.
+        lens = material('Kitchen | warm LED diffuser', (1.0, 0.94, 0.84))
+        inputs = lens.node_tree.nodes.get('Principled BSDF').inputs
+        color = 'Emission Color' if 'Emission Color' in inputs else 'Emission'
+        inputs[color].default_value = (1.0, 0.73, 0.47, 1.0)
+        inputs['Emission Strength'].default_value = UNDER_CABINET_STRENGTH
+        strips = Geometry()
+        for a, b in ((start, y_left), (y_right, end)):
+            a, b = a + INCH, b - INCH
+            bottom = upper_base - 0.012
+            strips.box((0.478, a, bottom), (0.502, b, upper_base))
+            strips.indices[-6] = 1  # First face of each box faces down.
+        led = strips.finish('Lighting | Kitchen | under-cabinet LEDs', [M['int_trim'], lens])
+        led['level'], led['fixture_count'] = 1, 2
     # 36-inch clear refrigerator bay with 74-inch head height.
     fridge0 = start - 38 * INCH
     for y in (fridge0, start - INCH):
