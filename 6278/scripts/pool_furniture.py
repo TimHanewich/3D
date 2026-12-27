@@ -7,7 +7,7 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
-PLACEMENTS = [(1.2, 20.45, -148), (1.2, 28.0, -148)]
+PLACEMENTS = [(7.8, 2.5, -21), (2.5, 3.1, -21)]
 DINING_CENTER = (23.9, 4.9)
 RECLINE = 39.0  # degrees above flat; set to 0 for sunbathing
 LENGTH, WIDTH, SEAT, HEIGHT = 78.75, 25.75, 47.25, 13.0
@@ -149,10 +149,10 @@ print('Pool chaises:', len(PLACEMENTS), 'shared faces:', len(mesh.polygons))
 dining_frame = anchor @ Matrix.Translation((*[v*FT for v in DINING_CENTER], 0))
 
 
-def finish_dining(label, dimensions):
+def finish_dining(label, dimensions, group='Dining'):
     actual = tuple((max(axis)-min(axis))/INCH for axis in zip(*verts))
     assert all(abs(a-b) < .001 for a, b in zip(actual, dimensions)), actual
-    data = bpy.data.meshes.new('Dining | ' + label)
+    data = bpy.data.meshes.new(group + ' | ' + label)
     data.from_pydata(verts, [], faces)
     for material in mesh.materials:
         data.materials.append(material)
@@ -160,8 +160,36 @@ def finish_dining(label, dimensions):
         poly.material_index = idx
         poly.use_smooth = smooth
     data.update()
-    print('Dining', label, 'inches:', actual, 'faces:', len(data.polygons))
+    print(group, label, 'inches:', actual, 'faces:', len(data.polygons))
     return data
+
+
+# Poolside teak table: square posts, framed slatted top and low shelf.
+verts, faces, indices, soft = [], [], [], []
+for side in (-1, 1):
+    for end in (-1, 1):
+        board(side*8.5-1, end*8.5-1, 0, 2, 2, 18)
+    for z in (3.75, 16):
+        board(-7.5, side*8.5-.5, z, 15, 1, 2)
+        board(side*8.5-.5, -7.5, z, 1, 15, 2)
+    board(side*9-1, -10, 18, 2, 20, 1)
+    board(-8, side*9-1, 18, 16, 2, 1)
+for i in range(8):
+    board(-7.94+i*2, -8, 18, 1.88, 16, 1, int(i in (2, 5)))
+    board(-7.44+i*1.875, -9, 5.75, 1.755, 18, .75, i%2)
+side_mesh = finish_dining('Two-tier teak table', (20, 20, 19), 'Pool')
+side_table = bpy.data.objects.new('Pool | Chaise side table', side_mesh)
+side_table[TAG] = True
+collection.objects.link(side_table)
+# Center between head ends, then move poolward to the backrest hinges.
+(x1, y1, yaw1), (x2, y2, yaw2) = PLACEMENTS
+midpoint = ((x1+x2)*FT/2, (y1+y2)*FT/2, -.006*FT)
+side_table.matrix_world = (anchor @ Matrix.Translation(midpoint)
+                           @ Matrix.Rotation(math.radians((yaw1+yaw2)/2), 4, 'Z')
+                           @ Matrix.Translation((0, (LENGTH-SEAT)*INCH, 0)))
+bevel = side_table.modifiers.new('Soft teak edges', 'BEVEL')
+bevel.width = .06*INCH
+bevel.segments = 3
 
 
 def place_dining(label, data, x=0, y=0, yaw=0):
