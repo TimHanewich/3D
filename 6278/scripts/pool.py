@@ -396,8 +396,8 @@ for i, a in enumerate(OUTLINE):
 geo.finish('six inch perimeter shell', M['pebble'], 'Basin')
 
 # Entry treads occupy only the 7 x 3.5 ft projecting bay.
-for i, (ya, yb, top) in enumerate(((11.5, 12.5, -0.85),
-                                  (12.5, 13.5, -1.70), (13.5, 15.0, -2.55))):
+for i, (ya, yb, top) in enumerate(((11.5, 13.0, -0.85),
+                                  (13.0, 14.0, -1.70), (14.0, 15.0, -2.55))):
     box('entry tread %d - 7 ft wide' % (i + 1), (6, ya, floor_z(6)),
         (13, yb, top), M['pebble'], 'Basin', 0.018)
     box('blue step nosing %d' % (i + 1), (6.025, yb - 0.08, top + 0.003),
@@ -451,6 +451,18 @@ for i, a in enumerate(OUTLINE):
     j = (i + 1) % len(OUTLINE)
     b = OUTLINE[j]
     length = math.hypot(b[0] - a[0], b[1] - a[1])
+    # Stop the rear coping at square cuts against the raised tiers. Preserve
+    # the original miter at each pool corner, not at the feature ends.
+    if a[1] == b[1] == 27.0:
+        for corner, stop in ((i, FEATURES[-1][1]), (j, FEATURES[0][0])):
+            start = [(ring[corner][0], ring[corner][1], z)
+                     for ring, (_, z) in zip(rings, profile)]
+            for k in range(2):
+                ends = []
+                for t in (k / 2 + 0.0006, (k + 1) / 2 - 0.0006):
+                    ends.append([(x + (stop - x) * t, y, z) for x, y, z in start])
+                geo.loft(*ends)
+        continue
     count = max(1, math.ceil(length / 2.0))
     for k in range(count):
         t0 = k / count + 0.002 / length
@@ -539,23 +551,25 @@ for i, (x, y, nx, ny) in enumerate(((17, 15, 0, 1), (26, 15, 0, 1),
     cylinder(g, (x + nx * 0.066, y + ny * 0.066, z),
              (x + nx * 0.076, y + ny * 0.076, z), 0.038)
     g.finish('return nozzle %d' % (i + 1), M['black'], 'Equipment and fittings')
-# Deep-end light above the bench. Geometry only, not an illumination object.
+# Plan symbol sits on the bench front. Mounting height is inferred.
+light_z = seat_z - 0.9
 g = Geo()
-cylinder(g, (30, 21, WATER_Z - 0.9), (29.94, 21, WATER_Z - 0.9), 0.105)
+cylinder(g, (28.5, 21, light_z), (28.44, 21, light_z), 0.105)
 g.finish('24W nicheless fixture rim - unlit', M['steel'], 'Equipment and fittings')
 g = Geo()
-cylinder(g, (29.939, 21, WATER_Z - 0.9), (29.931, 21, WATER_Z - 0.9), 0.082)
+cylinder(g, (28.44, 21, light_z), (28.432, 21, light_z), 0.082)
 g.finish('nicheless color light lens - unlit', M['lens'], 'Equipment and fittings')
 # One main drain, following the sloped floor rather than floating above it.
 g = Geo()
-x0, y0, size = 25.6, 20.3, 0.68
+# Approximate the rectangular symbol; the actual cover is not specified.
+x0, y0, size, drain_length = 24.45, 19.1, 0.75, 3.0
 g.prism([(x0, y0, floor_z(x0) + 0.035), (x0 + size, y0, floor_z(x0 + size) + 0.035),
-         (x0 + size, y0 + size, floor_z(x0 + size) + 0.035),
-         (x0, y0 + size, floor_z(x0) + 0.035)], (0, 0, -0.025))
+         (x0 + size, y0 + drain_length, floor_z(x0 + size) + 0.035),
+         (x0, y0 + drain_length, floor_z(x0) + 0.035)], (0, 0, -0.025))
 g.finish('single main drain cover', M['pvc'], 'Equipment and fittings')
 g = Geo()
 for i in range(8):
-    y = y0 + 0.06 + i * 0.073
+    y = y0 + (i + 0.5) * drain_length / 8
     g.face([(x0 + 0.06, y, floor_z(x0 + 0.06) + 0.038),
             (x0 + size - 0.06, y, floor_z(x0 + size - 0.06) + 0.038),
             (x0 + size - 0.06, y + 0.022, floor_z(x0 + size - 0.06) + 0.038),
@@ -586,7 +600,7 @@ slots.finish('deck drainage grate slots', M['black'], 'Deck and coping')
 # ---------------------- closed, gently rippled water --------------------------
 def ripple_z(x, y):
     z = WATER_Z + 0.004 * math.sin(x * 3.2 + y * 1.9) + 0.003 * math.cos(y * 4.5 - x)
-    if BUILD_WATERFALL:
+    if BUILD_WATER and BUILD_WATERFALL:
         r = math.hypot(x - 18, (y - 26.42) * 1.25)
         z += 0.014 * math.sin(r * 15) * math.exp(-r * 1.4)
     return z
@@ -631,7 +645,7 @@ def closed_grid_volume():
 if BUILD_WATER:
     closed_grid_volume()
 
-if BUILD_WATERFALL:
+if BUILD_WATER and BUILD_WATERFALL:
     g = Geo()
     nx, ny = 28, 24
     for j in range(ny + 1):
@@ -677,7 +691,7 @@ def screen_quad(geo, points):
     geo.face(points)
 
 
-def screened_wall(name, a, b, door=None):
+def screened_wall(name, a, b, door=None, tiers=()):
     a, b = Vector(a), Vector(b)
     axis = (b - a).normalized()
     length = (b - a).length
@@ -688,21 +702,30 @@ def screened_wall(name, a, b, door=None):
         d0, d1 = door
         cuts = {v for v in cuts if not d0 < v < d1}
         cuts.update((d0, d1))
+    # Rear screen sits on the caps. Place each transition post just on
+    # the lower side so its entire cross section clears the higher cap.
+    for left, right, height in tiers:
+        cuts.update((left, right))
+    def base(u):
+        return next((h for x0, x1, h in tiers if x0 < u < x1), 0.0)
     cuts = sorted(cuts)
     frame, mesh = Geo(), Geo()
     def p(u, z):
         q = a + axis * u
         return (q.x, q.y, z)
     for u in cuts:
-        bar(frame, p(u, 0), p(u, CAGE_EAVE), 0.14, 0.14)
+        lo, hi = base(u - 0.01), base(u + 0.01)
+        post = u + (0.07 if lo > hi else -0.07 if hi > lo else 0.0)
+        bar(frame, p(post, min(lo, hi)), p(post, CAGE_EAVE), 0.14, 0.14)
     bar(frame, p(0, CAGE_EAVE), p(length, CAGE_EAVE), 0.16, 0.16)
     for u0, u1 in zip(cuts[:-1], cuts[1:]):
         is_door = door and abs(u0 - door[0]) < 1e-6 and abs(u1 - door[1]) < 1e-6
-        levels = [0.10, 3.2, CAGE_EAVE - 0.08] if not is_door else [7.0, CAGE_EAVE - 0.08]
+        sill = base((u0 + u1) / 2)
+        levels = [sill + 0.08, 3.2, CAGE_EAVE - 0.08] if not is_door else [7.0, CAGE_EAVE - 0.08]
         for low, high in zip(levels[:-1], levels[1:]):
             screen_quad(mesh, [p(u0 + 0.065, low), p(u1 - 0.065, low),
                                p(u1 - 0.065, high), p(u0 + 0.065, high)])
-        for z in ([0.08, 3.2] if not is_door else [7.0]):
+        for z in ([sill + 0.0425, 3.2] if not is_door else [7.0]):
             bar(frame, p(u0, z), p(u1, z), 0.085, 0.085)
         if is_door:
             # Closed physical screen door with latch and lower kick plate.
@@ -721,13 +744,14 @@ def screened_wall(name, a, b, door=None):
 
 if BUILD_SCREEN_ENCLOSURE:
     screened_wall('left side', (0, 0), (0, 30), (1.0, 4.0))
-    screened_wall('right side', (33, LANAI_Y), (33, 30), (1.0, 4.0))
-    screened_wall('rear wall', (0, 30), (33, 30))
+    wall_start = LANAI_Y + (0.25 + 0.0525) / FT + 0.08
+    screened_wall('right side', (33, wall_start), (33, 30), (0.0, 3.0))
+    screened_wall('rear wall', (0, 30), (33, 30), tiers=FEATURES)
     # Close the existing open lanai flank with added screen infill only.
     # No house column, slab, soffit or roof is edited or duplicated.
     flank_frame, flank_mesh = Geo(), Geo()
     flank_top = (3.025 - 0.18) / FT
-    for ya, yb in ((0.0, LANAI_Y / 2), (LANAI_Y / 2, LANAI_Y)):
+    for ya, yb in ((0.0, LANAI_Y / 2), (LANAI_Y / 2, wall_start)):
         for y in (ya, yb):
             bar(flank_frame, (33, y, 0), (33, y, flank_top), 0.10, 0.10)
         for z in (0.08, 3.2, flank_top - 0.04):
@@ -738,27 +762,35 @@ if BUILD_SCREEN_ENCLOSURE:
     flank_frame.finish('added lanai flank screen frame', M['bronze'], 'Screen enclosure')
     flank_mesh.finish('added lanai flank screen mesh', M['screen'], 'Screen enclosure', uv=True)
     # L-shaped roof avoids the existing lanai roof: no duplicate roof over it.
-    edge = [(0, 0), (LANAI_X, 0), (LANAI_X, LANAI_Y),
-            (33, LANAI_Y), (33, 30), (0, 30)]
+    # honor.py's shed roof projects beyond the slab by 26 cm / 25 cm.
+    # Meet the outside of the trim instead of running through the roof.
+    roof_x = LANAI_X - (0.26 + 0.05) / FT - 0.08
+    roof_y = wall_start
+    edge = [(0, 0), (roof_x, 0), (roof_x, roof_y),
+            (33, roof_y), (33, 30), (0, 30)]
     inner = offset_polygon(edge, -CAGE_INSET)
     frame, mesh = Geo(), Geo()
     for i, a in enumerate(edge):
         j = (i + 1) % len(edge)
         b, ia, ib = edge[j], inner[i], inner[j]
-        bar(frame, (*a, CAGE_EAVE), (*b, CAGE_EAVE), 0.16, 0.16)
+        # Follow the sloping lanai rake up to the house wall.
+        rake_top = (3.19 + (LANAI_Y * FT + 0.25) * 0.28 - 0.04 - 0.18) / FT
+        za = rake_top if i == 1 else CAGE_EAVE
+        zb = rake_top if j == 1 else CAGE_EAVE
+        bar(frame, (*a, za), (*b, zb), 0.16, 0.16)
         bar(frame, (*ia, CAGE_EAVE + CAGE_RISE), (*ib, CAGE_EAVE + CAGE_RISE), 0.15, 0.15)
         n = max(1, math.ceil(math.dist(a, b) / 5.5))
         for k in range(n + 1):
             t = k / n
-            p = (a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, CAGE_EAVE)
+            p = (a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, za * (1 - t) + zb * t)
             q = (ia[0] * (1 - t) + ib[0] * t, ia[1] * (1 - t) + ib[1] * t, CAGE_EAVE + CAGE_RISE)
             bar(frame, p, q, 0.12, 0.12)
             if k:
                 screen_quad(mesh, [previous_p, p, q, previous_q])
             previous_p, previous_q = p, q
     # Horizontal L-shaped crown, divided into framed screen panels.
-    for x0, y0, x1, y1 in ((3, 3, LANAI_X - 3, 27),
-                           (LANAI_X - 3, LANAI_Y + 3, 30, 27)):
+    for x0, y0, x1, y1 in ((3, 3, roof_x - 3, 27),
+                           (roof_x - 3, roof_y + 3, 30, 27)):
         nx, ny = math.ceil((x1 - x0) / 5.5), math.ceil((y1 - y0) / 5.5)
         z = CAGE_EAVE + CAGE_RISE
         for i in range(nx + 1):
@@ -807,7 +839,11 @@ if BUILD_CHILD_BARRIER:
 
 # --------------------- equipment: appearance-only assembly --------------------
 if BUILD_EQUIPMENT:
-    # Outside the house side wall, as on the sheet. No heater or spa equipment.
+    # Pad starts about 6.3 ft from the rear wall, scaled from the plan.
+    # Keep the assembly in its original local coordinates and translate once.
+    equipment_group = GROUPS['Equipment and fittings']
+    fittings = set(equipment_group.objects)
+    pad_setback = 6.3
     box('3 x 8 ft equipment pad', (33.35, -10.0, -0.43), (36.35, -2.0, -0.10),
         M['concrete'], bevel=0.02)
     box('variable speed pump mounting foot', (33.65, -4.9, -0.10), (35.1, -3.0, 0.10), M['black'])
@@ -826,7 +862,7 @@ if BUILD_EQUIPMENT:
     g.finish('filter tank clamp band', M['black'], 'Equipment and fittings')
     pipes = Geo()
     for points in (((34.35, -3.4, 1.0), (34.35, -2.8, 1.0), (35.6, -2.8, 1.0), (35.6, -2.8, -0.1)),
-                   ((34.35, -4.9, 0.55), (35.6, -4.9, 0.55), (35.6, -6.5, 0.55), (34.65, -6.5, 0.55)),
+                   ((34.35, -4.8, 0.55), (35.6, -4.8, 0.55), (35.6, -6.5, 0.55), (34.65, -6.5, 0.55), (34.65, -6.75, 0.55)),
                    ((34.65, -8.1, 0.55), (34.65, -8.9, 0.55), (35.6, -8.9, 0.55), (35.6, -8.9, -0.1))):
         for a, b in zip(points[:-1], points[1:]):
             cylinder(pipes, a, b, 0.087, 16)
@@ -836,6 +872,10 @@ if BUILD_EQUIPMENT:
     g.finish('Jandy salt cell style housing - approximate', M['equipment'], 'Equipment and fittings')
     box('salt controller and mechanical timer cabinet', (33.16, -6.25, 1.55),
         (33.35, -5.15, 2.65), M['equipment'], bevel=0.025)
+
+    pad_frame = ANCHOR @ Matrix.Translation((0, (2.0 - pad_setback) * FT, 0))
+    for obj in set(equipment_group.objects) - fittings:
+        obj.matrix_world = pad_frame.copy()
 
 bpy.context.view_layer.update()
 print('Honor pool added. House objects and materials were not modified.')
