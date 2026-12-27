@@ -889,29 +889,82 @@ def interior_door_leaf(name, hinge, direction, width, height, mat):
     return g.finish(name + ' static door leaf', mat, 0.002)
 
 
+def interior_tube(name, a, b, radius, mat, sides=16):
+    a, b = Vector(a), Vector(b)
+    direction = b - a
+    axis = direction.normalized()
+    reference = Vector((1, 0, 0)) if abs(axis.z) > 0.9 else Vector((0, 0, 1))
+    u = axis.cross(reference).normalized()
+    v = axis.cross(u).normalized()
+    ring = [a + radius * (u * math.cos(i * math.tau / sides) +
+                          v * math.sin(i * math.tau / sides)) for i in range(sides)]
+    g = Geometry()
+    g.prism(ring, direction)
+    return g.finish('Interior | ' + name, mat)
+
+
 def entry_door(f, op):
     a, b = op['u'] - op['w'] / 2, op['u'] + op['w'] / 2
     z, t = op['z'], op['z'] + op['h']
     surround(f, op, width=0.105, sill=False)
-    if BUILD_FIRST_FLOOR and FIRST_FLOOR_OPEN_DOORS:
-        jamb = Geometry()
-        f.solid(jamb, a, a + 0.025, -0.205, -0.015, z, t)
-        f.solid(jamb, b - 0.025, b, -0.205, -0.015, z, t)
-        f.solid(jamb, a, b, -0.205, -0.015, t - 0.025, t)
-        jamb.finish('Interior | front entrance open jamb', M['int_trim'])
-        interior_door_leaf('Interior | SkyDiving entry opened inward',
-                           f.p(b - 0.035, -0.08, z + 0.025), -f.n,
-                           op['w'] - 0.07, op['h'] - 0.05, M['door'])
-        f.part('door threshold', a - 0.02, b + 0.02, -0.22, 0.17,
-               z - 0.015, INTERIOR_FLOOR_Z, M['concrete'])
-        return
-    f.part('front door shadow reveal', a, b, -0.13, -0.09, z, t, M['recess'])
-    f.part('pale blue gray front door', a + 0.026, b - 0.026, -0.085, -0.028, z + 0.025, t - 0.025, M['door'])
-    raised_panel(f, 'door tall upper panel', a + 0.14, b - 0.14, z + 0.80, t - 0.16, M['door'], -0.025)
-    raised_panel(f, 'door lower panel', a + 0.14, b - 0.14, z + 0.18, z + 0.68, M['door'], -0.025)
-    f.part('door threshold', a - 0.02, b + 0.02, -0.12, 0.17, z - 0.015, z + 0.017, M['concrete'])
-    f.part('lock escutcheon', b - 0.14, b - 0.095, -0.022, 0.01, z + 1.0, z + 1.16, M['metal'], 0.008)
-    f.part('door lever', b - 0.22, b - 0.105, 0.01, 0.045, z + 1.035, z + 1.06, M['metal'], 0.005)
+    trim = M['int_trim'] if BUILD_FIRST_FLOOR else M['trim']
+    jamb = Geometry()
+    for l, r in ((a, a+.025), (b-.025, b)):
+        f.solid(jamb, l, r, -.205, -.015, z, t-.025)
+    f.solid(jamb, a, b, -.205, -.015, t-.025, t)
+    jamb.finish('Front entrance jamb', trim)
+    f.part('door threshold', a-.02, b+.02, -.22, .17, z-.015, INTERIOR_FLOOR_Z, M['concrete'])
+
+    # door1.jpeg: hinge on the right as viewed from the foyer after mirroring.
+    opened = BUILD_FIRST_FLOOR and FIRST_FLOOR_OPEN_DOORS
+    hinge = f.p(a+.048 if opened else a+.028, -.205 if opened else -.179, z+.025)
+    along, outward = (-f.n, f.u) if opened else (f.u, f.n)
+    w, h = op['w']-.056, DOOR_HEIGHT
+    leaf = Facade('SkyDiving entry', hinge, along, outward, w)
+    base = hinge.z
+    left, right = .185, w-.185
+    high = base+h-.15
+    low = high-.75*h
+    frame = Geometry()
+    for l, r in ((0,left),(right,w)):
+        leaf.solid(frame,l,r,-.022,.022,base,base+h)
+    for bottom, top in ((base,low),(high,base+h)):
+        leaf.solid(frame,left,right,-.022,.022,bottom,top)
+    frame.finish('SkyDiving entry | 8 ft three-quarter lite', M['door'])
+
+    # Mitered profiles on both faces of the slab.
+    def molding(label, rect, profile):
+        l, bottom, r, top = rect
+        g = Geometry()
+        for sign in (-1,1):
+            for i, (inset, depth) in enumerate(profile):
+                k = len(g.vertices)
+                for u, height in ((l+inset,bottom+inset),(r-inset,bottom+inset),
+                                  (r-inset,top-inset),(l+inset,top-inset)):
+                    g.vertices.append(tuple(leaf.p(u,sign*depth,height)))
+                if i:
+                    for n in range(4):
+                        x, y = k+n, k+(n+1)%4
+                        g.faces.append((x-4,y-4,y,x))
+                        g.indices.append(0)
+        g.finish('SkyDiving entry | '+label, M['door'], .0006)
+    molding('glazing bead', (left,low,right,high),
+            [(-.031,.021),(-.031,.026),(-.023,.033),(-.013,.033),
+             (-.004,.026),(.003,.026),(.003,.005),(-.001,.005)])
+    molding('lower panel', (left-.03,base+.16,right+.03,low-.105),
+            [(0,.021),(0,.024),(.009,.029),(.017,.029),(.034,.021)])
+
+    # Privacy glazing is deliberately distinct from the frame-only window materials.
+    # Lightweight opaque stand-in: no transmission or refraction rays.
+    frost = material('Front entry | matte privacy insert', (.92, .95, .97))
+    leaf.part('frosted privacy glass',left,right,-.005,.005,low,high,frost)
+    for sign in (-1,1):
+        def point(d, height, offset=0):
+            return leaf.p(w-.071-offset,sign*d,base+height)
+        for height in (1.0,1.145):
+            interior_tube('entry rose',point(.022,height),point(.034,height),.034,M['metal'],32)
+        interior_tube('entry latch',point(.034,1),point(.078,1),.014,M['metal'])
+        beam('Entry lever',point(.073,1),point(.073,1,.108),.021,.019,M['metal'])
 
 
 # ---------------------- roofs / clipped shingle geometry ---------------------
@@ -1374,20 +1427,6 @@ def interior_floor(name, rect, wood=False, holes=(),
         obj['finish_note'] = ('User requested downstairs oak planks matching the former upstairs finish'
                               if wood else 'Inferred finish; brochure gives layout, not material selections')
     return obj
-
-
-def interior_tube(name, a, b, radius, mat, sides=16):
-    a, b = Vector(a), Vector(b)
-    direction = b - a
-    axis = direction.normalized()
-    reference = Vector((1, 0, 0)) if abs(axis.z) > 0.9 else Vector((0, 0, 1))
-    u = axis.cross(reference).normalized()
-    v = axis.cross(u).normalized()
-    ring = [a + radius * (u * math.cos(i * math.tau / sides) +
-                          v * math.sin(i * math.tau / sides)) for i in range(sides)]
-    g = Geometry()
-    g.prism(ring, direction)
-    return g.finish('Interior | ' + name, mat)
 
 
 def interior_oval(name, center, profile, mat, sides=32):
