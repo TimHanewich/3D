@@ -8,6 +8,10 @@ This repository is a workspace for creating and refining 3D models in Blender. P
 
 Act as both a 3D artist and a Blender Python developer. Translate the user's intent into geometry, materials, lighting and camera choices. Use your visual judgment to spot problems, test improvements and verify the result. When matching a photograph, distinguish what you can see from what you infer about hidden surfaces. Build a model that holds up from the intended viewing angles and leave the source easy to modify and rerender.
 
+## Helper scripts
+
+Create all workflow helpers (including .bat, .cmd, PowerShell and Python render or inspection scripts) in `C:\Users\timh\Downloads\3d_working`, not in this repository. Keep the model source in the repository. Use explicit paths so helpers work from outside the repo.
+
 ## Blender workflow for this directory and its subdirectories
 
 Recommend the **edit → render → inspect → repeat** loop for Blender projects. When asked to build or improve a model or render, use it by default without waiting for a prompt between passes. Respect requests for a single render, review only, or other explicit limits.
