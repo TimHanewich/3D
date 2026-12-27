@@ -278,3 +278,43 @@ for name,loc in [('Front',(5,0,.75)),('Rear',(-5,0,.78)),('Rear three quarter',(
  op.object.camera_add(location=loc); o=b.context.object; o.name=name; aim(o); o.data.type='ORTHO'; o.data.ortho_scale=2.17; sc.camera=o
 sc.render.resolution_x=1620; sc.render.resolution_y=1080; sc.render.resolution_percentage=100; sc.render.engine='CYCLES'; sc.cycles.samples=48; sc.cycles.use_denoising=True
 op.object.select_all(action='DESELECT')
+# Catalogue view: match the reference pixel grid and retract display stand.
+profile=sc.camera
+nt=sc.world.node_tree
+ray=nt.nodes.new('ShaderNodeLightPath')
+strength=nt.nodes.new('ShaderNodeMath'); strength.operation='MULTIPLY_ADD'; strength.inputs[1].default_value=12; strength.inputs[2].default_value=.65
+nt.links.new(ray.outputs['Is Camera Ray'],strength.inputs[0]); nt.links.new(strength.outputs[0],bg.inputs[1])
+group='Profile details'
+for s in (-1,1):
+ panel([(712,399),(776,441),(750,472),(678,472)],s*111,50,L,5)
+ panel([(1025,59),(1042,48),(1061,54),(1098,111),(1100,132),(1036,120)],s*324,26,K,7,12)
+ line([(1042,s*322,115),(1080,s*280,140),(1090,s*170,211)],5,K)
+ panel([(1102,228),(1117,208),(1144,217),(1142,244),(1113,249)],s*55,55,K,3)
+ line([(795,s*28,290),(865,s*35,257),(990,s*35,269),(1078,s*39,344)],3,D)
+ rod((90,s*40,490),(83,s*85,490),6,K)
+ panel([(941,655),(1044,686),(1060,735),(1018,808),(921,831)],s*98,98,D,6)
+ line([(850,s*126,653),(984,s*125,600),(1031,s*118,618)],9,K)
+ line([(993,s*144,759),(978,s*145,786),(916,s*140,809)],5,D)
+ for i in range(5):bolt(954+14*i,s*146,812-4*i,3)
+ panel([(430,541),(489,585),(521,654),(489,625)],s*79,24,K,3)
+ for x,z in [(460,651),(653,553),(729,521),(856,554),(1033,727)]:bolt(x,s*159,z,7)
+ line([(514,s*156,691),(618,s*156,743),(682,s*156,731)],4,D)
+ panel([(778,861),(842,832),(966,825),(1051,778),(1103,867),(1058,882),(813,879)],s*119,45,K,4,26)
+sc.objects['Three quarter'].location=(3.45,-4.4,1.92); aim(sc.objects['Three quarter']); sc.objects['Three quarter'].data.ortho_scale=2.32
+quarter=sc.objects['Three quarter']; quarter.data.type='PERSP'; quarter.data.lens=79; quarter.location=(2.98,-3.63,1.65); aim(quarter)
+profile.data.ortho_scale=1620*S
+profile.location.z=(1004-540)*S
+quarter.data.lens=73
+for ob in sc.objects:
+ if ob.type=='MESH' and ob.dimensions.x>100:
+  ob.scale=(1,1,1)
+for obj in sc.objects:
+ if obj.name.startswith('Side stand') and obj.type in {'MESH','CURVE'}:
+  if min((obj.matrix_world@Vector(c)).z for c in obj.bound_box)<.18:obj.hide_render=True
+ if obj.type=='MESH' and obj.dimensions.x>100:
+  floor=paint('White sweep','ffffff',0,.9); obj.data.materials[0]=floor
+  node=floor.node_tree.nodes.get('Principled BSDF'); node.inputs['Emission Color'].default_value=(1,1,1,1); node.inputs['Emission Strength'].default_value=.55
+sc.view_settings.view_transform='Khronos PBR Neutral'
+sc.view_settings.exposure=-.65
+B.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.001,.066,.23,1)
+G.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value=.92
