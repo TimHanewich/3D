@@ -1413,6 +1413,118 @@ def build_stair_landing():
     return landing
 
 
+def french_leaf(name, hinge, direction, width, height, mat):
+    # Two columns by five lights. Open panes match the house's frame-only glazing.
+    along = Vector(direction)
+    normal = Vector((-along.y, along.x, 0))
+    f = Facade(name, hinge, along, normal, width)
+    g = Geometry()
+    z = hinge[2]
+    stile, bottom, top = 0.104, 0.184, height - 0.108
+    def rail(a, b, low, high, thickness=0.042):
+        f.solid(g, a, b, -thickness/2, thickness/2, z+low, z+high)
+    rail(0, stile, 0, height)
+    rail(width-stile, width, 0, height)
+    rail(stile, width-stile, 0, bottom)
+    rail(stile, width-stile, top, height)
+    mid = width/2
+    rail(mid-.011, mid+.011, bottom, top, .025)
+    for i in range(1, 5):
+        h = bottom + (top-bottom)*i/5
+        for a, b in ((stile, mid-.011), (mid+.011, width-stile)):
+            rail(a, b, h-.011, h+.011, .025)
+    leaf = g.finish(name + ' ten-light French leaf', mat, .0015)
+    for side in (-1, 1):
+        def at(depth, offset=0):
+            return f.p(width-.056-offset, side*depth, z+1.015)
+        interior_tube(name+' round rose', at(.021), at(.03), .031, M['int_steel'])
+        interior_tube(name+' latch', at(.03), at(.071), .013, M['metal'])
+        interior_tube(name+' lever', at(.066), at(.071,.106), .01, M['int_steel'])
+    return leaf
+
+
+def spring_faucet(x, y, z):
+    # Approximate 20-inch commercial-style mixer. Local +u points over the basin.
+    chrome = material('Kitchen | polished nickel faucet', (.79,.81,.83))
+    inputs = chrome.node_tree.nodes.get('Principled BSDF').inputs
+    inputs['Metallic'].default_value = .72
+    inputs['Roughness'].default_value = .23
+    g = Geometry()
+    def p(u, v, h):
+        return Vector((x-u, y+v, z+h))
+    def cylinder(a, b, r, index=0, end=None):
+        axis = (b-a).normalized()
+        ref = Vector((1,0,0)) if abs(axis.x)<.9 else Vector((0,1,0))
+        e = axis.cross(ref).normalized()
+        cross = axis.cross(e)
+        directions = [e*math.cos(i*math.tau/20)+cross*math.sin(i*math.tau/20) for i in range(20)]
+        k = len(g.vertices)
+        g.prism([a+r*d for d in directions], b-a, index)
+        if end is not None:
+            for i, d in enumerate(directions):
+                g.vertices[k+20+i] = tuple(b+end*d)
+    def shaft(u, low, high, radius, index=0, end=None):
+        cylinder(p(u,0,low), p(u,0,high), radius, index, end)
+    reach = .202
+    shaft(0, 0, .004, .026)
+    shaft(0, .004, .104, .024)
+    shaft(0, .104, .299, .013)
+    cylinder(p(0,.012,.084), p(0,.053,.084), .017)
+    cylinder(p(0,.053,.084), p(0,.056,.084), .014, 1)
+    cylinder(p(0,.056,.084), p(0,.071,.084), .017)
+    g.box(p(.003,.060,.099), p(-.003,.067,.162))
+    g.box(p(reach-.015,-.004,.278), p(-.008,.004,.294))
+    shaft(reach, .275, .296, .020)
+    shaft(reach, .296, .327, .010, 0, .007)
+    shaft(reach, .268, .275, .013)
+    shaft(reach, .262, .268, .019, 0, .013)
+    shaft(reach, .185, .262, .019)
+    shaft(reach, .183, .185, .015, 1)
+    for h, size in ((.223,.020),(.248,.011)):
+        cylinder(p(reach-.017,0,h-size/2),p(reach-.017,0,h+size/2),.004,1)
+    # Tangent-continuous hose: straight ends and a semicircular crown.
+    radius, shoulder = reach/2, .393
+    arc = math.pi*radius
+    def hose(t):
+        angle = min(math.pi, max(0, t/radius))
+        c, s = math.cos(angle), math.sin(angle)
+        return (p(radius*(1-c),0,shoulder+radius*s+min(0,t)-max(0,t-arc)),
+                Vector((c,0,s)),Vector((-s,0,c)))
+    def sweep(points, r, count, index):
+        start = len(g.vertices)
+        for i, point in enumerate(points):
+            tangent = (points[min(i+1,len(points)-1)]-points[max(0,i-1)]).normalized()
+            a = tangent.cross(hose_frames[i]).normalized()
+            b = tangent.cross(a)
+            for j in range(count):
+                angle = math.tau*j/count
+                g.vertices.append(tuple(point+r*(a*math.cos(angle)+b*math.sin(angle))))
+            if i:
+                for j in range(count):
+                    u = start+(i-1)*count+j
+                    v = start+(i-1)*count+(j+1)%count
+                    g.faces.append((u,v,v+count,u+count))
+                    g.indices.append(index)
+        for k in (start,len(g.vertices)-count):
+            g.faces.append(tuple(range(k,k+count)))
+            g.indices.append(index)
+    points = [hose(t)[0] for t in [-.094]+[arc*i/32 for i in range(33)]+[arc+.066]]
+    hose_frames = [Vector((0,1,0))]*len(points)
+    sweep(points,.0075,12,2)
+    # Tightly wound collars transition to wider spacing across the arch.
+    points, hose_frames = [], []
+    for lo, hi, turns in ((-.092,-.018,13),(-.018,arc+.016,22),(arc+.016,arc+.034,3)):
+        for i in range(12*turns):
+            center, radial, tangent = hose(lo+(hi-lo)*i/(12*turns))
+            phase = math.tau*i/12
+            points.append(center+.013*(math.cos(phase)*radial+Vector((0,math.sin(phase),0))))
+            hose_frames.append(tangent)
+    sweep(points,.00265,6,0)
+    obj = g.finish('Interior | kitchen sink spring faucet', [chrome,M['int_dark'],M['int_steel']])
+    for face in obj.data.polygons:
+        face.use_smooth = len(face.vertices)==4 and face.area<.0008
+
+
 def build_first_floor():
     z, ceiling = INTERIOR_FLOOR_Z, INTERIOR_CEILING_Z
     inset, half = 0.205, INTERIOR_WALL_T / 2
@@ -1451,7 +1563,7 @@ def build_first_floor():
     for label, hinge_y, closed_direction in (
             ('front', DEN_DOOR_Y0 + 0.025, (0, 1, 0)),
             ('rear', DEN_DOOR_Y1 - 0.025, (0, -1, 0))):
-        leaf = interior_door_leaf('Interior | den double door ' + label,
+        leaf = french_leaf('Interior | den double door ' + label,
                                   (hinge_x, hinge_y, z + 0.01),
                                   (-1, 0, 0) if DEN_DOORS_OPEN else closed_direction,
                                   leaf_width, DEN_DOOR_HEIGHT - 0.04, M['int_trim'])
@@ -1837,11 +1949,7 @@ def build_first_floor_fixtures():
     COL['kitchen_sink'] = 'White farmhouse apron-front sink; one basin, no divider'
     # Keep the faucet just behind the resized basin, with its spout over it.
     faucet_x = sink_rect[2] + 0.05
-    spout_x = faucet_x - 0.29
-    for a, b in (((faucet_x, sink_y, counter_z), (faucet_x, sink_y, counter_z + 0.29)),
-                 ((faucet_x, sink_y, counter_z + 0.29), (spout_x, sink_y, counter_z + 0.29)),
-                 ((spout_x, sink_y, counter_z + 0.29), (spout_x, sink_y, counter_z + 0.23))):
-        interior_tube('kitchen sink faucet', a, b, 0.018, M['int_steel'])
+    spring_faucet(faucet_x, sink_y, counter_z)
 
     # Shelves in the unlabelled service enclosure are an inferred pantry fit-out.
     for height in (0.35, 0.75, 1.15, 1.55, 1.95):
