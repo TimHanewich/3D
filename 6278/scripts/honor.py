@@ -138,6 +138,10 @@ assert 0.0 <= GLASS_ROUGHNESS <= 1.0
 BUILD_FIRST_FLOOR = True
 BUILD_FIRST_FLOOR_CEILINGS = True  # Upper-floor support remains when floor 2 is on
 BUILD_FIRST_FLOOR_FIXTURES = True  # Kitchen, pantry shelves and powder fixtures
+TRASH_OPEN = 0.0                 # 0 closed, 1 fully extended into the working aisle
+BUILD_LIGHT_TRIM = True          # Fixture meshes, no Blender light sources
+BUILD_COACH_LIGHTS = True        # Pair marked at the garage on the electrical plan
+assert 0 <= TRASH_OPEN <= 1
 FIRST_FLOOR_REFRIGERATOR = False  # Brochure marks the refrigerator optional
 FIRST_FLOOR_OPEN_DOORS = True     # Static open leaves for walkthrough access
 FIRST_FLOOR_CLEAR_GLASS = True    # Ground-floor glazing; upper switch is separate
@@ -1599,37 +1603,100 @@ def build_first_floor():
                                       'upper stair opening ends before the low rear steps.')
 
 
+# Cabinet elevation 33-2143. Coordinates stay in the unmirrored plan frame.
+def shaker(g, x, a, b, low, high, sign=1):
+    """Recessed field with four raised rails; x is the field surface."""
+    w = min(0.052, (high - low) / 4)
+    rear, front = sorted((x - sign * 0.018, x))
+    g.box((rear, a, low), (front, b, high))
+    rear, front = sorted((x, x + sign * 0.011))
+    for y0, y1 in ((a, a + w), (b - w, b)):
+        g.box((rear, y0, low), (front, y1, high))
+    for z0, z1 in ((low, low + w), (high - w, high)):
+        g.box((rear, a + w, z0), (front, b - w, z1))
+
+
+def horizontal_pull(g, x, y, z, sign=1):
+    p, q = sorted((x, x + sign * 0.037))
+    for dy in (-0.073, 0.073):
+        g.box((p, y + dy - 0.006, z - 0.006), (q, y + dy + 0.006, z + 0.006))
+    end = x + sign * 0.037
+    g.box((end - 0.008, y - 0.098, z - 0.008), (end + 0.008, y + 0.098, z + 0.008))
+
+
+def upper_pair(name, x, a, b, bottom, top, depth):
+    g, pulls = Geometry(), Geometry()
+    front = x + depth
+    g.box((x, a, bottom), (front - 0.018, b, top))
+    mid = (a + b) / 2
+    for side, l, r in ((-1, a, mid), (1, mid, b)):
+        shaker(g, front, l + 0.003, r - 0.003, bottom + 0.003, top - 0.003)
+        y = mid + side * 0.032
+        pulls.box((front + 0.011, y - 0.007, bottom + 0.06),
+                  (front + 0.039, y + 0.007, bottom + 0.205))
+    g.finish('Interior | ' + name, M['int_trim'], 0.001)
+    pulls.finish('Interior | ' + name + ' pulls', M['metal'])
+
+
+def crown(name, x, a, b, z):
+    g = Geometry()
+    g.prism([(x - 0.04, a, z), (x + 0.013, a, z), (x + 0.056, a, z + 0.068),
+             (x + 0.056, a, z + 0.08), (x - 0.04, a, z + 0.08)], (0, b - a, 0))
+    g.finish('Interior | ' + name + ' angled crown', M['int_trim'])
+
+
 def build_first_floor_fixtures():
     z, half = INTERIOR_FLOOR_Z, INTERIOR_WALL_T / 2
-    counter_z = z + 0.90
-    # Kitchen wall run: refrigerator near the pantry, range, base/upper cabinets.
-    # A narrow rear-wall gap keeps the existing lanai slider clear.
-    for index, (y0, y1) in enumerate(((13.12, 14.60), (15.38, 15.94), (15.94, 16.80))):
+    counter_z = z + 36 * INCH
+    upper_base, upper_top = z + 54 * INCH, z + 96 * INCH
+    # 27 / 30 / range / 30 / 27. Preserve the original range center.
+    y_left, y_right = 14.99 - 15 * INCH, 14.99 + 15 * INCH
+    start, end = y_left - 57 * INCH, y_right + 57 * INCH
+    assert end < BACK - LINING and start - 38 * INCH > SERVICE_REAR_Y + half
+    for index, (y0, y1) in enumerate(((start, y_left - 30 * INCH), (y_left - 30 * INCH, y_left),
+                                      (y_right, y_right + 30 * INCH), (y_right + 30 * INCH, end))):
         box('Interior | kitchen wall cabinet %d carcass' % index,
             (0.23, y0, z + 0.10), (0.81, y1, counter_z - 0.04), M['int_trim'])
         box('Interior | kitchen wall cabinet %d toe kick' % index,
             (0.24, y0, z), (0.73, y1, z + 0.10), M['int_dark'])
         box('Interior | kitchen wall counter %d' % index,
             (0.22, y0, counter_z - 0.04), (0.86, y1, counter_z), M['int_counter'], 0.003)
-        for k in range(2):
-            a, b = y0 + (y1 - y0) * k / 2, y0 + (y1 - y0) * (k + 1) / 2
-            box('Interior | kitchen lower shaker door', (0.811, a + 0.012, z + 0.12),
-                (0.834, b - 0.012, counter_z - 0.075), M['int_trim'], 0.002)
-            beam('Interior | kitchen lower cabinet pull', (0.86, b - 0.06, z + 0.56),
-                 (0.86, b - 0.06, z + 0.70), 0.015, 0.015, M['metal'])
-        box('Interior | kitchen upper cabinet %d' % index, (0.23, y0, z + 1.48),
-            (0.57, y1, z + 2.32), M['int_trim'], 0.003)
-        beam('Interior | kitchen upper cabinet pull', (0.60, (y0 + y1) / 2, z + 1.56),
-             (0.60, (y0 + y1) / 2, z + 1.71), 0.014, 0.014, M['metal'])
+        fronts, pulls = Geometry(), Geometry()
+        mid = (y0 + y1) / 2
+        pans = index in (1, 2)
+        name = 'pot and pan drawers' if pans else 'B27 doors and drawer'
+        levels = (z + 0.105, z + 0.405, z + 0.708, counter_z - 0.046)
+        for k, (low, high) in enumerate(zip(levels, levels[1:])):
+            if pans or k == 2:
+                shaker(fronts, 0.828, y0 + 0.003, y1 - 0.003, low + 0.004, high - 0.004)
+                horizontal_pull(pulls, 0.839, mid, (low + high) / 2)
+        if not pans:
+            for side, a, b in ((-1, y0, mid), (1, mid, y1)):
+                shaker(fronts, 0.828, a + 0.003, b - 0.003, levels[0], levels[2] - 0.004)
+                y = mid + side * 0.034
+                pulls.box((0.839, y - 0.007, z + 0.49), (0.872, y + 0.007, z + 0.65))
+        fronts.finish('Interior | kitchen %s %d' % (name, index), M['int_trim'], 0.001)
+        pulls.finish('Interior | kitchen base pulls %d' % index, M['metal'])
+        upper_pair('kitchen 42 inch upper %d' % index, 0.21, y0, y1, upper_base, upper_top, 0.36)
         box('Interior | kitchen backsplash %d' % index,
-            (0.207, y0, counter_z), (0.225, y1, z + 1.48), M['int_tile'])
+            (0.207, y0, counter_z), (0.225, y1, upper_base), M['int_tile'])
+    # 36-inch clear refrigerator bay with 74-inch head height.
+    fridge0 = start - 38 * INCH
+    for y in (fridge0, start - INCH):
+        box('Interior | refrigerator enclosure panel', (0.21, y, z),
+            (0.883, y + INCH, upper_top), M['int_trim'])
+    upper_pair('fridge bridge', 0.21, fridge0 + INCH, start - INCH,
+               z + 74 * INCH, upper_top, 0.65)
+    crown('refrigerator', 0.87, fridge0, start, upper_top)
+    crown('kitchen', 0.57, start, end, upper_top)
     # Keep the labelled optional refrigerator bay empty unless requested.
     if FIRST_FLOOR_REFRIGERATOR:
-        box('Interior | kitchen optional refrigerator body', (0.23, 12.19, z),
-            (0.96, 13.06, z + 1.95), M['int_steel'], 0.008)
-        for a, b in ((12.20, 12.615), (12.63, 13.05)):
+        center = (fridge0 + start) / 2
+        box('Interior | kitchen optional refrigerator body', (0.23, center - 0.44, z),
+            (0.96, center + 0.44, z + 1.85), M['int_steel'], 0.008)
+        for a, b in ((center - 0.43, center - 0.006), (center + 0.006, center + 0.43)):
             box('Interior | refrigerator front door', (0.963, a, z + 0.05),
-                (0.992, b, z + 1.93), M['int_steel'], 0.004)
+                (0.992, b, z + 1.84), M['int_steel'], 0.004)
             beam('Interior | refrigerator handle', (1.025, (a + b) / 2, z + 0.90),
                  (1.025, (a + b) / 2, z + 1.40), 0.024, 0.024, M['metal'])
     # Range sits farther toward the lanai than the island sink in the plan.
@@ -1650,7 +1717,7 @@ def build_first_floor_fixtures():
     # this is a visual model, not a manufacturer's installation specification.
     mw_y0, mw_y1 = 14.609, 15.371
     mw_bottom, mw_top = z + 1.52, z + 1.94
-    cab_bottom, cab_top = z + 1.955, z + 2.32
+    cab_bottom, cab_top = z + 1.955, upper_top
     assert 14.60 < mw_y0 < mw_y1 < 15.38
     assert counter_z < mw_bottom < mw_top < cab_bottom < cab_top < INTERIOR_CEILING_Z
     microwave = box('Interior | over-range microwave body',
@@ -1716,7 +1783,12 @@ def build_first_floor_fixtures():
     # FARMHOUSE SINK REVISION: one white apron-front basin, no divider.
     # Dimensions and ceramic finish inferred; island and faucet retained.
     # Shorter front-to-back footprint; apron stays at the working-side edge.
-    sink_rect = (1.92, 14.12, 2.48, 15.00)
+    # From pantry toward the pool: 24 DW, 36 apron sink, B18, B18 trash.
+    dw0 = 14.51 - 48 * INCH
+    sink0, sink1 = dw0 + 24 * INCH, dw0 + 60 * INCH
+    trash0, trash1 = dw0 + 78 * INCH, dw0 + 96 * INCH
+    sink_y = (sink0 + sink1) / 2
+    sink_rect = (1.92, sink_y - 0.44, 2.48, sink_y + 0.44)
     sink_bottom = counter_z - 0.25
     box('Interior | island plinth', (2.08, 13.30, z), (3.30, 15.72, z + 0.10), M['int_dark'])
     island = Geometry()
@@ -1725,18 +1797,36 @@ def build_first_floor_fixtures():
     for a, b in ((13.25, 13.30), (15.72, 15.77)):
         island.box((2.00, a, z + 0.15), (3.35, b, counter_z - 0.04))
     island.finish('Interior | island hollow cabinet carcass', M['int_trim'])
-    for a, b in ((13.28, 13.99), (14.02, 14.55), (14.58, 15.01), (15.04, 15.73)):
-        under_sink = a < sink_rect[3] and b > sink_rect[1]
-        door_top = sink_bottom - 0.02 if under_sink else counter_z - 0.05
-        pull_z = door_top - 0.10
-        box('Interior | island working-side door', (1.98, a, z + 0.12),
-            (2.01, b, door_top), M['int_trim'])
-        beam('Interior | island cabinet pull', (1.95, (a + b) / 2 - 0.08, pull_z),
-             (1.95, (a + b) / 2 + 0.08, pull_z), 0.015, 0.015, M['metal'])
-    box('Interior | integrated dishwasher front', (1.958, 13.35, z + 0.12),
-        (1.977, 13.96, counter_z - 0.065), M['int_steel'])
-    beam('Interior | dishwasher pull', (1.92, 13.42, counter_z - 0.13),
-         (1.92, 13.89, counter_z - 0.13), 0.022, 0.022, M['int_steel'])
+    fronts, pulls = Geometry(), Geometry()
+    for a, b in ((sink0, sink_y), (sink_y, sink1), (sink1, trash0)):
+        top = sink_bottom - 0.012 if a < sink1 else counter_z - 0.05
+        shaker(fronts, 1.98, a + 0.004, b - 0.004, z + 0.11, top, -1)
+        horizontal_pull(pulls, 1.969, (a + b) / 2, top - 0.085, -1)
+    fronts.finish('Interior | island sink and B18 doors', M['int_trim'])
+    pulls.finish('Interior | island cabinet pulls', M['metal'])
+    box('Interior | integrated dishwasher front', (1.958, dw0 + 0.005, z + 0.12),
+        (1.995, sink0 - 0.005, counter_z - 0.06), M['int_steel'])
+    beam('Interior | dishwasher pull', (1.92, dw0 + 0.07, counter_z - 0.13),
+         (1.92, sink0 - 0.07, counter_z - 0.13), 0.022, 0.022, M['int_steel'])
+    # Single moving assembly. The house-wide X mirror also reverses travel.
+    box('Interior | island bin divider', (2.0, trash0 - 0.01, z + 0.15),
+        (2.64, trash0 + 0.01, counter_z - 0.04), M['int_trim'])
+    x = 1.98 - 0.54 * TRASH_OPEN
+    a, b = trash0 + 0.046, trash1 - 0.046
+    panel, handle, bin_mesh = Geometry(), Geometry(), Geometry()
+    shaker(panel, x, trash0 + 0.004, trash1 - 0.004, z + 0.11, counter_z - 0.05, -1)
+    horizontal_pull(handle, x - 0.011, (a + b) / 2, counter_z - 0.145, -1)
+    panel.box((x + 0.018, a - 0.015, z + 0.164), (x + 0.56, b + 0.015, z + 0.19))
+    for y in (a - 0.025, b + 0.015):
+        handle.box((x + 0.02, y, z + 0.17), (x + 0.57, y + 0.01, z + 0.21))
+    bin_mesh.box((x + 0.05, a, z + 0.19), (x + 0.54, b, z + 0.205))
+    for l, r in ((x + 0.05, x + 0.063), (x + 0.527, x + 0.54)):
+        bin_mesh.box((l, a, z + 0.205), (r, b, z + 0.75))
+    for y in (a, b - 0.013):
+        bin_mesh.box((x + 0.063, y, z + 0.205), (x + 0.527, y + 0.013, z + 0.75))
+    panel.finish('Interior | island pool-end B18 trash pullout', M['int_trim'])
+    handle.finish('Interior | island trash rails and pull', M['metal'])
+    bin_mesh.finish('Interior | island trash bin', M['int_dark'])
     # Counter notch exposes the apron on the working side of the island.
     for i, (a, b, c, d) in enumerate(subtract_rect((1.95, 13.20, 3.58, 15.82), sink_rect)):
         box('Interior | island stone countertop segment %d' % i,
@@ -1776,9 +1866,9 @@ def build_first_floor_fixtures():
     # Keep the faucet just behind the resized basin, with its spout over it.
     faucet_x = sink_rect[2] + 0.05
     spout_x = faucet_x - 0.29
-    for a, b in (((faucet_x, 14.56, counter_z), (faucet_x, 14.56, counter_z + 0.29)),
-                 ((faucet_x, 14.56, counter_z + 0.29), (spout_x, 14.56, counter_z + 0.29)),
-                 ((spout_x, 14.56, counter_z + 0.29), (spout_x, 14.56, counter_z + 0.23))):
+    for a, b in (((faucet_x, sink_y, counter_z), (faucet_x, sink_y, counter_z + 0.29)),
+                 ((faucet_x, sink_y, counter_z + 0.29), (spout_x, sink_y, counter_z + 0.29)),
+                 ((spout_x, sink_y, counter_z + 0.29), (spout_x, sink_y, counter_z + 0.23))):
         interior_tube('kitchen sink faucet', a, b, 0.018, M['int_steel'])
 
     # Shelves in the unlabelled service enclosure are an inferred pantry fit-out.
@@ -2185,7 +2275,13 @@ def build_second_floor_fixtures():
     for k in range(10):
         box('Interior | Upper | HVAC grille slot', (3.88, 13.022, z + 0.30 + k * 0.07),
             (4.40, 13.039, z + 0.32 + k * 0.07), M['int_dark'])
-    for k, y in enumerate((11.34, 12.18)):
+    # Utility elevation: two W36 units above the 5-foot appliance clearance.
+    mid = (UP_HALL_REAR + UP_UTILITY_REAR) / 2
+    for i in (-1, 1):
+        y = mid + i * 18 * INCH
+        upper_pair('utility W36 %d' % i, UP_BED_X + HALF_WALL, y - 18 * INCH,
+                   y + 18 * INCH, z + 60 * INCH, z + 102 * INCH, 0.305)
+    for k, y in enumerate((11.40, 12.28)):
         box('Interior | Upper | laundry connection box %d' % k,
             (UP_BED_X + 0.058, y - 0.13, z + 0.93),
             (UP_BED_X + 0.09, y + 0.13, z + 1.10), M['int_trim'])
@@ -2373,6 +2469,103 @@ def build_second_floor():
                                       'Master bath upgrade follows masterbath.png; master bedroom tray ceiling added with inferred dimensions.')
 
 
+def ceiling_group(room, level, z, points, prewire=False):
+    # Shallow stepped trim, inset shadow and lens. No booleans or light objects.
+    # Plan marks are centers. Diameters and trim profiles are inferred.
+    g = Geometry()
+    for x, y in points:
+        layers = ((0.052, 0.005, 0),) if prewire else (
+            (0.091, 0.008, 0), (0.072, 0.010, 1), (0.063, 0.011, 2))
+        for radius, drop, material_index in layers:
+            g.prism([(x + radius * math.cos(i * math.tau / 16),
+                      y + radius * math.sin(i * math.tau / 16), z - drop)
+                     for i in range(16)], (0, 0, 0.002 if drop > 0.008 else drop), material_index)
+    label = 'prewire caps' if prewire else 'recessed trim'
+    obj = g.finish('Lighting | ' + room + ' | ' + label,
+                   [M['int_trim'], M['int_dark'], M['int_ceiling']])
+    obj['level'] = level
+    obj['fixture_count'] = len(points)
+    obj['fixture_type'] = label
+
+
+def build_lighting():
+    # real_home 135204/217 standard, 135225/229 blue selections. 135238/244
+    # are spacing guides ONLY. In these rotated plans the pool is on the left:
+    # page-down = +X, page-left = +Y before Geometry.finish mirrors once.
+    def four(x, y, dx, dy):
+        return [(x + i * dx * INCH, y + j * dy * INCH) for i in (-1, 1) for j in (-1, 1)]
+
+    if BUILD_FIRST_FLOOR and BUILD_FIRST_FLOOR_CEILINGS:
+        z = INTERIOR_CEILING_Z
+        great = (W - LINING - 98.5 * INCH, BACK - LINING - 83.5 * INCH)
+        den = ((GARAGE_EXTENSION_X + HALF_WALL + FOYER_X - DEN_SIDE_T / 2) / 2,
+               (FRONT + LINING + DEN_REAR_Y - HALF_WALL) / 2)
+        cafe = (5.45, 11.66)
+        ceiling_group('Great room', 1, z, four(*great, 48, 36))
+        ceiling_group('Den', 1, z, four(*den, 30, 30))
+        ceiling_group('Cafe', 1, z, four(*cafe, 30, 30))
+        foyer = (FOYER_X + DEN_SIDE_T / 2 + 27.5 * INCH)
+        ceiling_group('Foyer', 1, z, [(foyer, 7.2), (foyer, 9.25)])
+        ceiling_group('Mud room and pantry', 1, z, [(0.94, 11.22), (2.79, 11.22)])
+        ceiling_group('Kitchen', 1, z, [(x, y) for x in (1.18, 2.25)
+                                        for y in (12.98, 14.51, 16.04)])
+        ceiling_group('Island pendant', 1, z, [(3.0, y) for y in (13.7, 14.51, 15.32)], True)
+        ceiling_group('Fan and cafe', 1, z, [great, den, cafe], True)
+        ceiling_group('Lanai', 1, 3.025, [(LANAI_W / 2 + i * 48 * INCH, BACK + LANAI_D / 2)
+                                          for i in (-1, 1)])
+        ceiling_group('Lanai fan', 1, 3.025, [(LANAI_W / 2, BACK + LANAI_D / 2)], True)
+        ceiling_group('Front porch', 1, 3.025, [(entry_center_x, (PORCH_FRONT + FRONT) / 2)])
+    if BUILD_SECOND_FLOOR and BUILD_SECOND_FLOOR_CEILINGS and not SECOND_FLOOR_CUTAWAY:
+        z = SECOND_CEILING_Z
+        ceiling_group('Loft', 2, z, four(7.02, 8.57, 42, 36))
+        ceiling_group('Upstairs hall', 2, z, [(x, (UP_BED2_REAR + UP_HALL_REAR) / 2)
+                                              for x in (3.16, 5.0)])
+        ceiling_group('Stairwell', 2, z, [((STAIR_X0 + STAIR_X1) / 2, 8.05)])
+        ceiling_group('Master shower', 2, z, [(UP_MASTER_SHOWER_WINDOW_X, 16.39)])
+        ceiling_group('Guest tub', 2, z, [((UP_BED_X + UP_BATH2_X) / 2, FRONT + 0.615)])
+        ceiling_group('Walk-in closet', 2, z, [(1.04, 15.71)])
+        ceiling_group('Utility', 2, z, [(4.92, 11.87)])
+        ceiling_group('Bedroom and loft fan', 2, z, [(1.91, 8.09), (1.91, 12.84), (7.02, 8.57)], True)
+        ceiling_group('Master tray fan', 2, z + MASTER_CEILING_RECESS_RISE,
+                      [((UP_SUITE_X + HALF_WALL + W - LINING) / 2,
+                        (UP_MASTER_CLOSET_REAR + HALF_WALL + BACK - LINING) / 2)], True)
+
+
+def garage_lanterns():
+    # Farmhouse coach pair, 10.5 x 21 x 10 inches, open frames for export.
+    bronze = material('coach lantern | oil rubbed bronze', (0.20, 0.175, 0.145))
+    bulb = material('coach lantern | warm bulb', (1.0, 0.89, 0.67))
+    for center in (0.27, GARAGE_W - 0.27):
+        g = Geometry()
+        def p(x, y, h):
+            return (center + x * INCH, -0.035 + y * INCH, FF + 1.62 + h * INCH)
+        g.box(p(-3, -0.65, 2), p(3, 0, 16))
+        for y in (-10, -1.25):
+            for x in (-5.25, 4.58):
+                g.box(p(x, y, 0), p(x + 0.67, y + 0.65, 13))
+            g.box(p(-5.25, y, 0), p(5.25, y + 0.65, 0.65))
+        for x in (-5.25, 4.58):
+            g.box(p(x, -9.35, 0), p(x + 0.67, -1.25, 0.65))
+        for i in range(10):
+            t, u = i * math.pi / 10, (i + 1) * math.pi / 10
+            g.prism([p(r * math.cos(a), -10, 13 + r * math.sin(a))
+                     for r, a in ((5.25, t), (5.25, u), (4.65, u), (4.65, t))], (0, 9.4 * INCH, 0))
+        g.box(p(-2.2, -7.5, 17.6), p(2.2, -3.1, 19.2))
+        g.box(p(-0.9, -6.2, 13), p(0.9, -4.4, 17.8))
+        for i in range(6):
+            t, u = i * math.pi / 6, (i + 1) * math.pi / 6
+            g.prism([p(r * math.cos(a), -5.45, 19.1 + r * math.sin(a))
+                     for r, a in ((1.9, t), (1.9, u), (1.56, u), (1.56, t))], (0, 0.3 * INCH, 0))
+        g.finish('Garage | arched coach lantern', bronze)
+        interior_oval('coach bulb', p(0, -5.3, 7),
+                      [(r * INCH, r * INCH, h * INCH) for r, h in ((0.4, 0), (1.3, 1),
+                        (1.3, 3.6), (0.7, 5), (0.7, 6))], bulb, 10)
+
+
+if BUILD_LIGHT_TRIM and (BUILD_FIRST_FLOOR or BUILD_SECOND_FLOOR):
+    build_lighting()
+if BUILD_COACH_LIGHTS:
+    garage_lanterns()
 if BUILD_FIRST_FLOOR:
     build_first_floor()
 if BUILD_SECOND_FLOOR:
