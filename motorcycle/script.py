@@ -50,7 +50,13 @@ def ring(x,y,z,profile,m):
    v.append((x+r*cos(a),y+d,z+r*sin(a))); k=i*n+j; l=i*n+(j+1)%n; f.append((k,l,(l+n)%(128*n),(k+n)%(128*n)))
  return mesh(v,f,m,0,True)
 def bolt(x,y,z,r=6):
- s=1 if y>0 else -1; disc(x,y,z,r+2,4,K); disc(x,y+s*3,z,r,5,A,1,6); disc(x,y+s*6,z,r*.45,1,D,0,6)
+ s=1 if y>0 else -1
+ # Seat hardware on recessed panels using a collar and through-shank.
+ if abs(y)>=108:
+  reach=55 if abs(y)==264 else (72 if abs(y)==159 else 33)
+  disc(x,y-s*reach/2,z,r*.8,reach+2,D,.5)
+  disc(x,y-s*6,z,r+1,12,D,1)
+ disc(x,y,z,r+2,4,K); disc(x,y+s*3,z,r,5,A,1,6); disc(x,y+s*6,z,r*.45,1,D,0,6)
 def label(txt,x,y,z,size,m,angle=0):
  op.object.text_add(location=P((x,y,z)),rotation=(pi/2,angle,0)); o=b.context.object; o.data.body=txt; o.data.size=size*S; o.data.align_x='CENTER'; o.data.align_y='CENTER'; o.data.extrude=.00045; o.data.shear=.2; finish(o,m)
 for x,front in [(296,False),(1352,True)]:
@@ -108,7 +114,11 @@ group='Exhaust'
 line([(880,0,561),(773,0,590),(790,15,777),(717,70,802),(615,145,825),(525,169,783)],19,H)
 for a,c,r,t,m in [((552,169,793),(480,169,764),20,52,H),((525,169,790),(222,169,620),46,83,K),((222,169,620),(190,169,604),82,46,H),((190,169,604),(182,169,600),44,30,J)]:rod(a,c,r,m,4,t,64)
 panel([(310,589),(504,716),(553,781),(533,812),(463,788),(330,654)],246,18,H,8,18)
-for x,z in [(367,633),(493,779),(520,745)]:bolt(x,264,z)
+for x,z in [(367,633),(493,779),(520,745)]:
+ disc(x,224,z,9,48,H,2); bolt(x,248,z)
+for x,z in [(361,672),(475,745)]:disc(x,202,z,12,53,K,2)
+rod((470,165,735),(518,142,683),12,D,2)
+rod((513,160,774),(515,147,689),10,D,2)
 group='Tank and tail'
 # One continuous crown, shoulder and skirt. Bottom lip tucks behind blue trim.
 stations=[(710,69,395,402,417),(728,89,344,375,451),(760,108,317,349,481),(798,131,288,333,486),(852,148,255,319,461),(885,153,254,311,455),(934,155,256,324,448),(1005,150,269,345,437),(1052,143,302,362,431),(1084,136,351,374,426),(1127,107,377,398,450),(1172,65,448,455,470)]
@@ -145,7 +155,7 @@ for s in (-1,1):
  bolt(1363,s*120,787,11)
  panel([(1248,577),(1273,565),(1295,610),(1270,620)],s*120,8,O)
  panel([(1280,579),(1350,575),(1374,616),(1398,763),(1371,756)],s*124,19,W,5,8)
- for x,z in [(1339,636),(1367,701)]:bolt(x,s*135,z,5)
+ for x,z in [(1339,636),(1367,701)]:bolt(x,s*124,z,5)
 line([(1185,-80,480),(1158,-78,621),(1221,-83,671),(1244,-83,724)],4,K)
 panel([(1213,795),(1225,711),(1245,688),(1278,722),(1263,767)],-104,58,C,8,7)
 for z in (713,777):bolt(1235,-110,z)
@@ -167,9 +177,19 @@ for s in (-1,1):
  rod((1072,s*151,225),(1044,s*286,243),17,T,3); disc(1044,s*289,243,13,15,K)
  line([(1105,s*164,230),(1105,s*182,155),(1080,s*219,119),(1047,s*264,104)],5,K)
  rod((1047,s*264,104),(1040,s*289,100),10,K,2,15)
- for x,m,k in [(1040,K,1),(1023,F,.88)]:
-  op.mesh.primitive_uv_sphere_add(segments=48,ring_count=24,location=P((x,s*311,82))); o=b.context.object; o.scale=(S*(23 if m==K else 9),S*65*k,S*31*k); o.rotation_euler.x=-s*.42; finish(o,m)
-  for poly in o.data.polygons:poly.use_smooth=True
+ # One tapered shell with a recessed glass face and rolled rim.
+ v=[]; f=[]; count=48
+ for i,(depth,k) in enumerate([(27,.08),(25,.36),(18,.69),(8,.93),(-7,1),(-12,.98),(-14,.91),(-12,.86),(-13,.45),(-14,.05)]):
+  for j in range(count):
+   a=tau*j/count; u=cos(a)*k; h=sin(a)*k*(1+.22*u)
+   v.append((1040+depth+8*u,s*(316+65*u),81-22*u+32*h)); q=i*count+j; l=i*count+(j+1)%count
+   if i:f.append((q-count,l-count,l,q) if s>0 else (q,l,l-count,q-count))
+ f.extend([tuple(range(count)),tuple(range(len(v)-count,len(v)))])
+ mirror=mesh(v,f,K,0,True); mirror.data.materials.append(F)
+ import bmesh
+ bm=bmesh.new(); bm.from_mesh(mirror.data); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(mirror.data); bm.free()
+ for p in mirror.data.polygons:
+  if max(p.vertices)>=8*count:p.material_index=1
  line([(1085,s*138,233),(1119,s*192,244),(1091,s*300,274)],4,A)
  for j in range(3):line([(1070+j*9,s*144,245),(1165,s*87,274+j*7),(1132,s*67,386)],3,K)
 label('310',1251,120,393,26,W,.48)
@@ -280,6 +300,7 @@ sc.render.resolution_x=1620; sc.render.resolution_y=1080; sc.render.resolution_p
 op.object.select_all(action='DESELECT')
 # Catalogue view: match the reference pixel grid and retract display stand.
 profile=sc.camera
+op.object.camera_add(location=(0,0,4),rotation=(0,0,0)); top=b.context.object; top.name='Overhead'; top.data.type='ORTHO'; top.data.ortho_scale=2.2; sc.camera=profile
 # Additional reference viewpoints and rear hardware
 for name,loc in [('Drive',(-2.95,3.65,1.95)),('Stock',(-3.1,-3.65,1.84)),('Left',(2.8,3.85,1.85))]:
  op.object.camera_add(location=loc); cam=b.context.object; cam.name=name; aim(cam); cam.data.lens=68
@@ -317,7 +338,20 @@ nt.links.new(ray.outputs['Is Camera Ray'],strength.inputs[0]); nt.links.new(stre
 group='Profile details'
 for s in (-1,1):
  panel([(712,399),(776,441),(750,472),(678,472)],s*111,50,L,5)
- panel([(1025,59),(1042,48),(1061,54),(1098,111),(1100,132),(1036,120)],s*324,26,K,7,12)
+ # Structural supports terminate inside the chassis or fork, not at the decorative face.
+ rod((710,s*85,722),(710,s*134,722),19,D,2)
+ rod((740,s*85,770),(740,s*131,770),16,D,2)
+ rod((712,s*128,747),(690,s*140,805),14,D,2)
+ disc(688,s*141,805,17,39,D,2)
+ rod((519,s*91,686),(519,s*150,686),13,D,2)
+ rod((518,s*100,689),(621,s*92,723),10,D,2)
+ disc(1075,s*153,457,24,54,B,1)
+ disc(1075,s*186,457,13,3,W,.3)
+ for x,z in [(1339,636),(1367,701)]:
+  disc(x,s*111,z,10,39,W,2)
+  rod((x,s*94,z),(1119+244*(z-282)/505,s*94,z),9,K,1)
+ rod((1289,s*62,576),(1310,s*115,594),12,W,2)
+ rod((1196,s*65,343),(1230,s*107,371),17,B,2)
  # Single mirror stem; black lever and rounded tip
  line([(1085,s*138,233),(1119,s*192,244),(1091,s*300,274)],5,K)
  disc(1091,s*300,274,7,10,K,3)
@@ -325,14 +359,25 @@ for s in (-1,1):
  line([(241,s*124,391),(216,s*144,392),(211,s*174,388)],5,K)
  rod((528,s*96,662),(464,s*89,618),10,K,2)
  panel([(1102,228),(1117,208),(1144,217),(1142,244),(1113,249)],s*55,55,K,3)
- line([(795,s*28,290),(865,s*35,257),(990,s*35,269),(1078,s*39,344)],3,D)
+ # Crown trim is already integrated in the tank mesh.
+ panel([(1002,539),(1090,516),(1174,537),(1127,614),(1081,607),(1021,570)],s*192,38,W,3)
+ rod((1144,s*39,275),(1172,s*47,229),8,K,2)
+ rod((1105,s*164,230),(1075,s*164,230),12,K,2)
+ rod((1210,s*154,314),(1230,s*181,314),7,K,1)
+ rod((246,s*113,386),(231,s*142,391),7,K,1)
+ panel([(1198,359),(1251,366),(1294,406),(1295,429),(1221,400)],s*119,26,B,2)
  rod((90,s*40,490),(83,s*85,490),6,K)
  panel([(941,655),(1044,686),(1060,735),(1018,808),(921,831)],s*98,98,D,6)
  line([(850,s*126,653),(984,s*125,600),(1031,s*118,618)],9,K)
  line([(993,s*144,759),(978,s*145,786),(916,s*140,809)],5,D)
  for i in range(5):bolt(954+14*i,s*146,812-4*i,3)
  panel([(430,541),(489,585),(521,654),(489,625)],s*79,24,K,3)
- for x,z in [(460,651),(653,553),(729,521),(856,554),(1033,727)]:bolt(x,s*159,z,7)
+ # Fasteners local to their brackets rather than one common lateral plane.
+ for x,z,y in [(653,553,80),(729,521,111),(856,554,116),(1033,727,108)]:
+  disc(x,s*(y-13),z,11,27,D,1); bolt(x,s*y,z,6)
+ rod((653,s*73,553),(676,s*89,570),9,K)
+ rod((729,s*94,521),(748,s*89,503),10,K)
+ rod((856,s*100,554),(862,s*77,544),12,D)
  line([(514,s*156,691),(618,s*156,743),(682,s*156,731)],4,D)
  panel([(778,861),(842,832),(966,825),(1051,778),(1103,867),(1058,882),(813,879)],s*119,45,K,4,26)
 sc.objects['Three quarter'].location=(3.45,-4.4,1.92); aim(sc.objects['Three quarter']); sc.objects['Three quarter'].data.ortho_scale=2.32
