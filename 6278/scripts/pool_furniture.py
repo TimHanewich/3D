@@ -1,4 +1,5 @@
-"""Run after honor.py and pool.py. Two linked teak chaises, no scene overrides.
+"""Run after honor.py and pool.py. Two chaises and a six-seat lanai dining set.
+Dining center in deck feet; long edge parallel to the sliding doors.
 Product dimensions in inches; positions in deck feet (head-end center, yaw).
 Yaw zero faces the pool (+Y). Recline, joinery and finish estimated from photos.
 """
@@ -7,6 +8,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 PLACEMENTS = [(9.65, 2.25, 0), (13.45, 2.25, 0)]
+DINING_CENTER = (23.9, 4.9)
 RECLINE = 39.0  # degrees above flat; set to 0 for sunbathing
 LENGTH, WIDTH, SEAT, HEIGHT = 78.75, 25.75, 47.25, 13.0
 PAD = 1.5
@@ -143,4 +145,78 @@ for i, (x, y, yaw) in enumerate(PLACEMENTS, 1):
                           @ Matrix.Rotation(math.radians(yaw-90), 4, 'Z')
                           @ Matrix.Translation((-LENGTH*INCH, 0, 0)))
 bpy.context.view_layer.update()
-print('Pool chaises:', len(collection.objects), 'shared faces:', len(mesh.polygons))
+print('Pool chaises:', len(PLACEMENTS), 'shared faces:', len(mesh.polygons))
+
+# Covered lanai: slab top is the foundation datum, not the lower paver face.
+# Reuse the chaise palette, mesh builders and collection ownership rules.
+dining_frame = anchor @ Matrix.Translation((*[v*FT for v in DINING_CENTER], 0))
+
+
+def finish_dining(label, dimensions):
+    actual = tuple((max(axis)-min(axis))/INCH for axis in zip(*verts))
+    assert all(abs(a-b) < .001 for a, b in zip(actual, dimensions)), actual
+    data = bpy.data.meshes.new('Dining | ' + label)
+    data.from_pydata(verts, [], faces)
+    for material in mesh.materials:
+        data.materials.append(material)
+    for poly, idx, smooth in zip(data.polygons, indices, soft):
+        poly.material_index = idx
+        poly.use_smooth = smooth
+    data.update()
+    print('Dining', label, 'inches:', actual, 'faces:', len(data.polygons))
+    return data
+
+
+def place_dining(label, data, x=0, y=0, yaw=0):
+    obj = bpy.data.objects.new('Lanai | ' + label, data)
+    obj[TAG] = True
+    collection.objects.link(obj)
+    obj.matrix_world = (dining_frame @ Matrix.Translation((x*INCH, y*INCH, 0))
+                        @ Matrix.Rotation(math.radians(yaw), 4, 'Z'))
+
+
+# Framed transverse slats, thin apron and two rectangular sled bases.
+verts, faces, indices, soft = [], [], [], []
+for side in (-1, 1):
+    board(-34.5, side*16.25-1.5, 27.5, 69, 3, 2)
+    board(side*33-1.5, -14.75, 27.5, 3, 29.5, 2)
+    x = side*30.75-1.1
+    board(x, -15.75, 0, 2.2, 31.5, 2.1)
+    for y in (-15.75, 13.65):
+        board(x, y, 2.1, 2.2, 2.1, 25.4)
+    board(-31.5, side*13.5-.65, 27.5, 63, 1.3, .98, 1)
+for i in range(18):
+    board(-31.44+i*3.5, -14.73, 28.48, 3.38, 29.46, 1.02, int(i%5 in (1, 4)))
+table = finish_dining('slatted table', (69, 35.5, 29.5))
+place_dining('Dining table', table)
+
+# Armchair faces -Y. The front posts taper and the rear posts bend at seat level.
+verts, faces, indices, soft = [], [], [], []
+for side in (-1, 1):
+    x = side*10.6
+    for levels in (((0, -11.15, 1.45), (15.8, -11, 1.75), (24.1, -11, 1.75)),
+                   ((0, 11.1, 1.55), (15.8, 8, 1.8), (35.5, 10.8, 1.8))):
+        solid([[(x+dx*w, y+dy*w, z) for dx, dy in
+                ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]
+               for z, y, w in levels], 0)
+    board(x-.9, -11.875, 24.1, 1.8, 21.1, 1.1)
+    board(x-.82, -10.2, 13.2, 1.64, 17.8, 2.6)
+board(-9.7, -11.4, 13.2, 19.4, 20.45, 2.6)
+# Reuse the rounded cushion profile with a deeper seat pad.
+cushion(-9.62, 9.62, lambda x, y, z: (x, y*20.2/WIDTH-1.18, 15.8+z*2/PAD))
+# Four shallow bowed boards following the rake of the back posts.
+for i in range(4):
+    base = 21.45 + i*3.6
+    rings = []
+    for step in range(-3, 4):
+        t = step/3
+        rings.append([(9.75*t, 8+(z-15.8)*2.8/19.7+.67*(1-t*t)+dy, z)
+                      for dy, z in ((-.4, base), (.4, base), (.4, base+3.23), (-.4, base+3.23))])
+    solid(rings, int(i == 1))
+armchair = finish_dining('shared armchair', (23, 23.75, 35.5))
+# End seats stop just outside the sled rails. Side arms tuck below the apron.
+for i, (x, y, yaw) in enumerate(((-14.5, 24, 0), (14.5, 24, 0),
+                                 (-14.5, -24, 180), (14.5, -24, 180),
+                                 (-47, 0, 90), (47, 0, -90)), 1):
+    place_dining('Dining chair %02d' % i, armchair, x, y, yaw)
+bpy.context.view_layer.update()
