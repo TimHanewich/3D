@@ -267,10 +267,6 @@ printlcd('F',19,17,3); printlcd('E',19,4,3)
 # Ignition and key below the cluster
 rod((1145,0,277),(1145,0,247),17,K,2); rod((1145,0,247),(1145,0,244),12,A,1); rod((1145,0,244),(1134,0,222),4,D); disc(1134,0,222,10,9,R,2)
 rod((1084,133,224),(1084,133,182),18,D,2,n=8); rod((1084,133,182),(1084,133,177),20,K,1,n=8)
-rod((1083,121,230),(1040,120,155),11,D,2); rod((1050,120,155),(1025,120,155),24,K,2)
-for s in (-1,1):
- for t in (-1,1):
-  rod((1036,120,155),(1036,120+s*36,155+t*54),3,A); rod((1041,120+s*36,155+t*54),(1017,120+s*36,155+t*54),6,T,2,9)
 op.object.camera_add(location=P(dash(0,-30,560))); rider=b.context.object; rider.name='Rider | dashboard close-up'; rider.rotation_euler=basis.to_euler(); rider.data.lens=48; rider.data.clip_start=.01
 group='Studio'
 sc.world=b.data.worlds.new('Soft white'); sc.world.use_nodes=True; bg=sc.world.node_tree.nodes.get('Background'); bg.inputs[0].default_value=(.72,.72,.72,1); bg.inputs[1].default_value=.65
