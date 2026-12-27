@@ -30,7 +30,7 @@ Pool ground cutout is read in that same coordinate system. Keep house and pool
 in registration before running. Fallback dimensions match the supplied scripts.
 
 The useful scale/layout controls are below. Tree/brush meshes are shared among
-instances. All vegetation is simple opaque geometry, not individual leaves.
+instances. Opaque foliage cores carry leaf sprays, with extra detail near the lot.
 Progress is printed to Blender's console. This file does not save the .blend.
 """
 
@@ -327,7 +327,14 @@ LEAVES = [material('foliage tone %02d' % i, a, b, 1.4, 0.015)
               ((0.32, 0.38, 0.17), (0.48, 0.49, 0.25)),
               ((0.23, 0.31, 0.22), (0.38, 0.43, 0.30)),
               ((0.29, 0.31, 0.19), (0.40, 0.40, 0.25))))]
+# Three light levels per species, also visible in Solid / Material Color.
 PLANT_MATS = [M['bark'], M['dry']] + LEAVES
+for label, gain in (('shade', .76), ('new growth', 1.26)):
+    for i, leaf in enumerate(LEAVES):
+        rgb = tuple(gain * (1.055 * v ** (1/2.4) - .055) for v in leaf.diffuse_color[:3])
+        PLANT_MATS.append(material('%s %02d' % (label, i), rgb))
+STRAW = len(PLANT_MATS)
+PLANT_MATS.append(material('sun dried sedge', (.57, .51, .32)))
 M.update({
     'pond_water': material('muted olive green retention water', (0.34, 0.46, 0.39)),
     'pond_dark': material('charcoal upper pond lining', (0.115, 0.135, 0.18)),
@@ -344,6 +351,8 @@ M.update({
 
 # -------------------------- direct mesh construction -------------------------
 class Geo:
+    detailed = False
+
     def __init__(self):
         self.v, self.f, self.mi = [], [], []
 
@@ -399,7 +408,25 @@ class Geo:
                                                   p[1] * size[1] * f,
                                                   p[2] * size[2] * f))))
         self.f.extend(tuple(start + i for i in face) for face in ICO_F)
-        self.mi.extend([index] * len(ICO_F))
+        # Dark inner foliage and sprays rooted on the actual irregular surface.
+        n = len(LEAVES)
+        self.mi.extend([index + n] * len(ICO_F))
+        for tri in rng.sample(ICO_F, 48 if self.detailed else 14):
+            a, b, c = (Vector(self.v[start + i]) for i in tri)
+            base = (a + b + c) / 3
+            normal = (base - center).normalized()
+            tangent = normal.orthogonal().normalized()
+            across = normal.cross(tangent)
+            length = min(size) * rng.uniform(.23, .52)
+            axis = normal + Vector((0, 0, .25))
+            for j in range(5 if self.detailed else 3):
+                t = j * 2.4 + rng.uniform(-.4, .4)
+                side = tangent * math.cos(t) + across * math.sin(t)
+                tip = base + (axis + side * .85) * length * rng.uniform(.7, 1.25)
+                mid = base.lerp(tip, .55) + normal * length * .19
+                w = normal.cross(side) * length * rng.uniform(.16, .34)
+                tone = index + (2*n if rng.random() < .25*(1 + normal.z) else 0)
+                self.face([base, mid - w, tip, mid + w], tone)
 
     def mesh(self, name, materials, smooth=False):
         mesh = bpy.data.meshes.new('Environment | ' + name)
@@ -690,8 +717,9 @@ if BUILD_DRIVEWAY:
 # -------------------------- shared vegetation assets -------------------------
 progress('3/5: creating reusable broadleaf, pine and palm silhouettes.')
 
-def broadleaf(seed):
+def broadleaf(seed, detailed=False):
     rng, g = random.Random(seed), Geo()
+    g.detailed = detailed
     height = rng.uniform(7.0, 10.5)
     lean = (rng.uniform(-0.5, 0.5), rng.uniform(-0.4, 0.4))
     g.branch((0, 0, -0.08), (*lean, height * 0.64), 0.19, 0.09)
@@ -701,14 +729,23 @@ def broadleaf(seed):
         reach = rng.uniform(0.8, 2.5)
         center = (lean[0] + math.cos(angle) * reach,
                   lean[1] + math.sin(angle) * reach, height * rng.uniform(0.66, 0.94))
-        g.branch((lean[0], lean[1], height * 0.46), center, 0.09, 0.025)
+        f = rng.uniform(.48, .95)
+        start = Vector((lean[0]*f, lean[1]*f, height*.64*f))
+        fork = start.lerp(Vector(center), .57) - Vector((0, 0, .42))
+        g.branch(start, fork, .115, .069)
+        g.branch(fork, center, .07, .024)
+        if detailed:
+            twig = fork + Vector((-math.sin(angle), math.cos(angle), rng.uniform(.4, 1.5)))
+            g.branch(fork, twig, .051, .013)
+            g.blob(twig, (.94, .82, .73), rng, 2 + tone)
         g.blob(center, (rng.uniform(1.4, 2.3), rng.uniform(1.3, 2.1), rng.uniform(1.2, 2.0)),
                rng, 2 + ((tone + (i % 3 == 0)) % len(LEAVES)))
     return g.mesh('shared broadleaf %d' % seed, PLANT_MATS, True)
 
 
-def pine(seed):
+def pine(seed, detailed=False):
     rng, g = random.Random(seed), Geo()
+    g.detailed = detailed
     height = rng.uniform(10.5, 14.0)
     g.branch((0, 0, -0.08), (0.30, 0.12, height), 0.17, 0.045)
     for i in range(11):
@@ -725,18 +762,24 @@ def palm_fan(g, root, angle, length, rng, index):
     # Folded radial blades form a low-detail fan, not a flat billboard.
     root = Vector(root)
     outward = Vector((math.cos(angle), math.sin(angle), 0))
-    hinge = root + outward * length * 0.43 + Vector((0, 0, length * 0.27))
+    pitch = rng.uniform(-.22, .98)
+    hinge = root + outward * length * (.46 * math.cos(pitch))
+    hinge.z += length * .46 * math.sin(pitch)
     g.branch(root, hinge, 0.019, 0.008, index=index, sides=5)
     for j in range(9):
         theta = angle + (j - 4) * 0.16
         direction = Vector((math.cos(theta), math.sin(theta), 0))
         sideways = Vector((-direction.y, direction.x, 0))
         tip = hinge + direction * length * rng.uniform(0.47, 0.68)
-        tip.z += length * (0.03 - 0.15 * abs(j - 4) / 4)
-        mid = hinge.lerp(tip, 0.5) + Vector((0, 0, length * 0.06))
-        width = length * 0.055
-        g.face([hinge, mid - sideways * width, tip], index)
-        g.face([hinge, tip, mid + sideways * width], index)
+        tip.z += length * (.5 * math.sin(pitch) - .12 - .035 * abs(j - 4))
+        mid = hinge.lerp(tip, .58) + Vector((0, 0, length * .13))
+        width = length * .048
+        ridge = mid + Vector((0, 0, length * .027))
+        for sign in (-1, 1):
+            edge = mid + sideways * (width * sign)
+            tone = index if sign < 0 else index + len(LEAVES)
+            g.face([hinge, edge, ridge] if sign < 0 else [hinge, ridge, edge], tone)
+            g.face([ridge, edge, tip] if sign < 0 else [ridge, tip, edge], tone)
 
 
 def palm(seed, low=False):
@@ -756,8 +799,9 @@ def palm(seed, low=False):
     return g.mesh('shared %s %d' % ('palmetto scrub' if low else 'fan palm', seed), PLANT_MATS)
 
 
-def shrub(seed):
+def shrub(seed, detailed=False):
     rng, g = random.Random(seed), Geo()
+    g.detailed = detailed
     for i in range(6):
         a = i * 2.399
         p = (math.cos(a) * 0.55, math.sin(a) * 0.55, rng.uniform(0.45, 1.0))
@@ -771,6 +815,36 @@ PINES = [pine(SEED + 30 + i) for i in range(3)]
 PALMS = [palm(SEED + 40 + i) for i in range(3)]
 LOW_PALMS = [palm(SEED + 50 + i, True) for i in range(4)]
 SHRUBS = [shrub(SEED + 60 + i) for i in range(6)]
+
+
+NEAR_BROAD = [broadleaf(SEED + 200 + i, True) for i in range(7)]
+NEAR_PINES = [pine(SEED + 220 + i, True) for i in range(4)]
+NEAR_SHRUBS = [shrub(SEED + 240 + i, True) for i in range(6)]
+
+
+def near_lot(x, y):
+    return math.hypot(x - CX, y - CLEAR_REAR) < 38
+
+
+def grass_tuft(seed):
+    rng, g = random.Random(seed), Geo()
+    for i in range(68):
+        angle = i * 2.39996
+        out = Vector((math.cos(angle), math.sin(angle), 0))
+        w = Vector((-out.y, out.x, 0)) * rng.uniform(.009, .022)
+        spread = rng.random() ** .5
+        base = out * (.13 * spread) - Vector((0, 0, .025))
+        bend = base + out * (.15 * spread)
+        bend.z += rng.uniform(.22, .42)
+        tip = bend + out * (.35 * spread)
+        tip.z += .32 - .46 * spread + rng.uniform(-.08, .08)
+        tone = rng.choice((3, 5, 7, STRAW, STRAW))
+        g.face([base-w, base+w, bend+w*.6, bend-w*.6], tone)
+        g.face([bend-w*.6, bend+w*.6, tip], tone)
+    return g.mesh('bunchgrass %d' % seed, PLANT_MATS)
+
+
+GRASSES = [grass_tuft(SEED + 260 + i) for i in range(5)]
 
 
 # ------------------------ irregular layered preserve -------------------------
@@ -802,7 +876,15 @@ if TREE_DENSITY * VEGETATION_MULTIPLIER > 0:
                     density *= 0.72
                 if rng.random() < density:
                     chance = rng.random()
-                    library = BROAD if chance < 0.55 else (PINES if chance < 0.85 else PALMS)
+                    # Pine stands emerge above the darker spreading canopy.
+                    near = near_lot(px, py)
+                    patch = math.sin(px*.14 + py*.09) * math.cos(py*.18)
+                    if chance < .54 + .23 * patch:
+                        library = NEAR_BROAD if near else BROAD
+                    elif chance < .88:
+                        library = NEAR_PINES if near else PINES
+                    else:
+                        library = PALMS
                     asset = rng.choice(library)
                     s = rng.uniform(0.72, 1.20)
                     height_scale = rng.uniform(0.88, 1.15)
@@ -817,7 +899,13 @@ if TREE_DENSITY * VEGETATION_MULTIPLIER > 0:
 def plant_brush(px, py, edge=False):
     if not planting_allowed(px, py, 3.2):
         return
-    asset = rng.choice(LOW_PALMS if rng.random() < 0.52 else SHRUBS)
+    # Leave a low, shallow pocket of scrub directly behind the truck lot.
+    opening = math.exp(-((px - CX) / 8.5)**2)
+    if py < preserve_edge(px) + 3.9 * opening:
+        return
+    shrubs = NEAR_SHRUBS if near_lot(px, py) else SHRUBS
+    palms = .41 + .25 * math.sin(px*.38 + py*.13)
+    asset = rng.choice(LOW_PALMS if rng.random() < palms else shrubs)
     s = rng.uniform(0.65, 1.15) if edge else rng.uniform(0.8, 1.55)
     place('brush clump %04d' % counts['brush'], asset, 'Preserve brush',
           (px, py, terrain_z(px, py)), rng.random() * math.tau,
@@ -826,7 +914,28 @@ def plant_brush(px, py, edge=False):
 
 
 if VEGETATION_MULTIPLIER > 0:
-    # Two ragged near-edge bands give patio views a believable palmetto fringe.
+    # Broken runs of bunchgrass bridge the mown lawn and the woodland floor.
+    fringe = random.Random(SEED + 300)
+    for i in range(int(115 * VEGETATION_MULTIPLIER)):
+        x = fringe.uniform(max(CX-48, PRESERVE_XMIN+2), min(CX+48, PRESERVE_XMAX-2))
+        depth = fringe.uniform(-1.25, 1.6 + 2.4 * math.exp(-((x-CX)/9)**2))
+        for j in range(fringe.randint(3, 8)):
+            px = x + fringe.uniform(-1.1, 1.1)
+            py = preserve_edge(px) + depth + fringe.uniform(-.45, .45)
+            if py < POOL_REAR + 3 or py > YMAX-1 or inside_pond(px, py, 1) or in_corridor(px, py, 1):
+                continue
+            s = fringe.uniform(.48, 1.28)
+            place('sedge %03d-%d' % (i, j), fringe.choice(GRASSES), 'Preserve brush',
+                  (px, py, terrain_z(px, py)), fringe.random()*math.tau, (s, s, s))
+    # Thickets and occasional taller saplings fill the gap below the crowns.
+    for i in range(int(48 * VEGETATION_MULTIPLIER)):
+        px = rng.uniform(CX-36, CX+36)
+        py = preserve_edge(px) + rng.uniform(5.6, 13)
+        if planting_allowed(px, py, 4.2):
+            s = rng.uniform(.32, .58)
+            place('young oak %03d' % i, rng.choice(NEAR_BROAD), 'Preserve trees',
+                  (px, py, terrain_z(px, py)), rng.random()*math.tau, (s, s, s))
+            counts['trees'] += 1
     for band in (1.6, 4.0):
         x = PRESERVE_XMIN + 3.2
         while x < PRESERVE_XMAX - 3.2:
