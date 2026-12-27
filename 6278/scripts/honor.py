@@ -36,8 +36,7 @@ REFERENCE / LIMITATIONS
   small partition offsets and the entry-door alignment are adjusted to fit.
   The brochure's rear 11'4\" x 13'1\" GARAGE bay remains part of the garage.
   Interior finishes, service-room labels, cabinets and stair details inferred.
-  User kitchen revision: over-range microwave with a matching upper cabinet
-  replaces the separate hood and flue. Appliance size and finish are inferred.
+  Kitchen: open 30-inch appliance bay with a matching upper cabinet.
   Both floors have clear glazing and statically open room doors by default.
   User glazing revision: windows, sliders and shower glass use separate thin,
   double-sided alpha-blended panes for GLB / Three.js. Frames remain opaque.
@@ -1725,72 +1724,20 @@ def build_first_floor_fixtures():
                 (0.992, b, z + 1.84), M['int_steel'], 0.004)
             beam('Interior | refrigerator handle', (1.025, (a + b) / 2, z + 0.90),
                  (1.025, (a + b) / 2, z + 1.40), 0.024, 0.024, M['metal'])
-    # Range sits farther toward the lanai than the island sink in the plan.
-    box('Interior | kitchen range body', (0.24, 14.63, z + 0.06),
-        (0.84, 15.35, counter_z - 0.025), M['int_steel'], 0.004)
-    box('Interior | range oven glass', (0.844, 14.70, z + 0.20),
-        (0.858, 15.28, z + 0.64), M['int_dark'], 0.006)
-    beam('Interior | oven handle', (0.89, 14.73, z + 0.73),
-         (0.89, 15.24, z + 0.73), 0.025, 0.025, M['int_steel'])
-    box('Interior | range cooktop', (0.24, 14.63, counter_z - 0.025),
-        (0.85, 15.35, counter_z), M['int_dark'])
-    for x in (0.41, 0.68):
-        for y in (14.80, 15.16):
-            interior_tube('cooktop burner', (x, y, counter_z), (x, y, counter_z + 0.008),
-                          0.095, M['int_steel'], 24)
-    # User revision: over-the-range microwave and upper cabinet, not a hood.
-    # Generic appliance dimensions/finish fitted to the existing cabinet gap;
-    # this is a visual model, not a manufacturer's installation specification.
-    mw_y0, mw_y1 = 14.609, 15.371
-    mw_bottom, mw_top = z + 1.52, z + 1.94
+    # Leave the 30-inch appliance bay open beneath the bridge cabinet.
     cab_bottom, cab_top = z + 1.955, upper_top
-    assert 14.60 < mw_y0 < mw_y1 < 15.38
-    assert counter_z < mw_bottom < mw_top < cab_bottom < cab_top < INTERIOR_CEILING_Z
-    microwave = box('Interior | over-range microwave body',
-                    (0.23, mw_y0, mw_bottom), (0.65, mw_y1, mw_top),
-                    M['int_steel'], 0.005)
-    microwave['appliance'] = 'Over-the-range microwave; user requested'
-    microwave['dimension_note'] = 'Generic dimensions and stainless finish inferred'
-    box('Interior | microwave closed door surround',
-        (0.651, mw_y0 + 0.018, mw_bottom + 0.035),
-        (0.668, mw_y1 - 0.17, mw_top - 0.05), M['int_steel'], 0.003)
-    box('Interior | microwave dark door glass',
-        (0.669, mw_y0 + 0.045, mw_bottom + 0.065),
-        (0.674, mw_y1 - 0.225, mw_top - 0.08), M['int_dark'], 0.003)
-    beam('Interior | microwave vertical door handle',
-         (0.706, mw_y1 - 0.19, mw_bottom + 0.085),
-         (0.706, mw_y1 - 0.19, mw_top - 0.09), 0.023, 0.023, M['int_steel'])
-    for h in (mw_bottom + 0.085, mw_top - 0.09):
-        beam('Interior | microwave handle mount',
-             (0.668, mw_y1 - 0.19, h), (0.706, mw_y1 - 0.19, h),
-             0.016, 0.016, M['int_steel'])
-    box('Interior | microwave control panel',
-        (0.651, mw_y1 - 0.155, mw_bottom + 0.035),
-        (0.669, mw_y1 - 0.022, mw_top - 0.05), M['int_dark'])
-    box('Interior | microwave display - unlit',
-        (0.670, mw_y1 - 0.14, mw_top - 0.14),
-        (0.674, mw_y1 - 0.038, mw_top - 0.08), M['wood'])
-    keys = Geometry()
-    for row in range(4):
-        for col in range(3):
-            yy = mw_y1 - 0.137 + col * 0.034
-            zz = mw_bottom + 0.065 + row * 0.038
-            keys.box((0.670, yy, zz), (0.674, yy + 0.020, zz + 0.020))
-    keys.finish('Interior | microwave keypad', M['int_steel'])
-    box('Interior | microwave upper vent grille',
-        (0.651, mw_y0 + 0.025, mw_top - 0.035),
-        (0.659, mw_y1 - 0.025, mw_top - 0.018), M['int_dark'])
+    assert counter_z < cab_bottom < cab_top < INTERIOR_CEILING_Z
     # Match the adjacent upper cabinets' depth, top elevation and white finish.
     cabinet = Geometry()
-    cabinet.box((0.23, mw_y0, cab_bottom), (0.25, mw_y1, cab_top))
-    cabinet.box((0.25, mw_y0, cab_bottom), (0.57, mw_y0 + 0.02, cab_top))
-    cabinet.box((0.25, mw_y1 - 0.02, cab_bottom), (0.57, mw_y1, cab_top))
-    cabinet.box((0.25, mw_y0 + 0.02, cab_bottom), (0.57, mw_y1 - 0.02, cab_bottom + 0.02))
-    cabinet.box((0.25, mw_y0 + 0.02, cab_top - 0.02), (0.57, mw_y1 - 0.02, cab_top))
-    cabinet.finish('Interior | cabinet above microwave carcass', M['int_trim'], 0.002)
+    cabinet.box((0.23, y_left, cab_bottom), (0.25, y_right, cab_top))
+    cabinet.box((0.25, y_left, cab_bottom), (0.57, y_left + 0.02, cab_top))
+    cabinet.box((0.25, y_right - 0.02, cab_bottom), (0.57, y_right, cab_top))
+    cabinet.box((0.25, y_left + 0.02, cab_bottom), (0.57, y_right - 0.02, cab_bottom + 0.02))
+    cabinet.box((0.25, y_left + 0.02, cab_top - 0.02), (0.57, y_right - 0.02, cab_top))
+    cabinet.finish('Interior | appliance bridge cabinet carcass', M['int_trim'], 0.002)
     for k in range(2):
-        a = mw_y0 + (mw_y1 - mw_y0) * k / 2 + 0.006
-        b = mw_y0 + (mw_y1 - mw_y0) * (k + 1) / 2 - 0.006
+        a = y_left + (y_right - y_left) * k / 2 + 0.006
+        b = y_left + (y_right - y_left) * (k + 1) / 2 - 0.006
         low, high = cab_bottom + 0.006, cab_top - 0.006
         door = Geometry()
         door.box((0.571, a, low), (0.584, b, high))
@@ -1798,13 +1745,13 @@ def build_first_floor_fixtures():
             door.box((0.584, l, low), (0.599, r, high))
         for lo, hi in ((low, low + 0.04), (high - 0.04, high)):
             door.box((0.584, a + 0.04, lo), (0.599, b - 0.04, hi))
-        door.finish('Interior | cabinet above microwave shaker door %d' % (k + 1),
+        door.finish('Interior | appliance bridge cabinet shaker door %d' % (k + 1),
                     M['int_trim'], 0.001)
         pull_y = b - 0.055 if k == 0 else a + 0.055
-        beam('Interior | cabinet above microwave pull',
+        beam('Interior | appliance bridge cabinet pull',
              (0.625, pull_y, cab_bottom + 0.07),
              (0.625, pull_y, cab_bottom + 0.21), 0.014, 0.014, M['metal'])
-    COL['kitchen_over_range'] = 'Microwave with matching upper cabinet; no separate hood or flue'
+    COL['kitchen_over_range'] = 'Open appliance bay with matching upper cabinet'
 
     # FARMHOUSE SINK REVISION: one white apron-front basin, no divider.
     # Dimensions and ceramic finish inferred; island and faucet retained.
