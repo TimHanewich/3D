@@ -1763,9 +1763,12 @@ def build_first_floor_fixtures():
     sink_y = (sink0 + sink1) / 2
     sink_rect = (1.92, sink_y - 0.44, 2.48, sink_y + 0.44)
     sink_bottom = counter_z - 0.25
-    box('Interior | island plinth', (2.08, 13.30, z), (3.30, 15.72, z + 0.10), M['int_dark'])
+    box('Interior | island plinth', (2.08, sink0, z), (3.30, 15.72, z + 0.10), M['int_dark'])
     island = Geometry()
-    island.box((2.00, 13.25, z + 0.10), (3.35, 15.77, z + 0.15))
+    # Leave the dishwasher bay open down to the floor for appliances.py.
+    island.box((2.00, sink0, z + 0.10), (3.35, 15.77, z + 0.15))
+    island.box((2.64, 13.25, z + 0.10), (3.35, sink0, z + 0.15))
+    island.box((2.00, 13.25, z), (3.35, 13.30, z + 0.15))
     island.box((3.30, 13.25, z + 0.15), (3.35, 15.77, counter_z - 0.04))
     for a, b in ((13.25, 13.30), (15.72, 15.77)):
         island.box((2.00, a, z + 0.15), (3.35, b, counter_z - 0.04))
@@ -1777,10 +1780,6 @@ def build_first_floor_fixtures():
         horizontal_pull(pulls, 1.969, (a + b) / 2, top - 0.085, -1)
     fronts.finish('Interior | island sink and B18 doors', M['int_trim'])
     pulls.finish('Interior | island cabinet pulls', M['metal'])
-    box('Interior | integrated dishwasher front', (1.958, dw0 + 0.005, z + 0.12),
-        (1.995, sink0 - 0.005, counter_z - 0.06), M['int_steel'])
-    beam('Interior | dishwasher pull', (1.92, dw0 + 0.07, counter_z - 0.13),
-         (1.92, sink0 - 0.07, counter_z - 0.13), 0.022, 0.022, M['int_steel'])
     # Single moving assembly. The house-wide X mirror also reverses travel.
     box('Interior | island bin divider', (2.0, trash0 - 0.01, z + 0.15),
         (2.64, trash0 + 0.01, counter_z - 0.04), M['int_trim'])
