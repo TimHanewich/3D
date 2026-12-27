@@ -11,3 +11,11 @@
 
 ## Grill
 [On Amazon](https://a.co/d/0hB9trne), [pics](https://imgur.com/a/TnoItyz)
+
+## Appliances
+- All
+    - Gas range: GGS600AVFS
+    - Microwave: JVM7195SKSS
+    - Dishwasher: GDT670SYVFS
+    - French-door refrigerator: GFE26JYMFS
+- Pics: https://imgur.com/a/SOYGuSW
