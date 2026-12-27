@@ -66,12 +66,12 @@ for x,front in [(296,False),(1352,True)]:
   a=i*tau/5+.19
   for s in (-1,1):
    p=[pt(a+q*s,r,0) for q,r in [(0,21),(.21,85),(.16,122),(.23,155),(.09,160),(.065,126),(.03,97),(-.12,39)]]; panel([(u,h) for u,_,h in p],19,38,K,4)
- disc(x,0,z,46,132,K,5); rr=114 if front else 87; y=69
+ disc(x,0,z,46,132,K,5); rr=114 if front else 87; y=-69 if front else 69
  ring(x,y,z,[(rr-23,-3),(rr,-3),(rr,3),(rr-23,3)],A)
  for i in range(6):
-  a=tau*i/6; rod(pt(a,25,y),pt(a+.28,rr-15,y),9,A); u,_,h=pt(a+.28,rr-18,y); bolt(u,74,h,4)
+  a=tau*i/6; rod(pt(a,25,y),pt(a+.28,rr-15,y),9,A); u,_,h=pt(a+.28,rr-18,y); bolt(u,y*74/69,h,4)
   for j in range(7):
-   u,_,h=pt(a+j*tau/42,rr-7-j%3*4,y); disc(u,72.4,h,2.5,1,J,0,12)
+   u,_,h=pt(a+j*tau/42,rr-7-j%3*4,y); disc(u,y*72.4/69,h,2.5,1,J,0,12)
  disc(x,0,z,20,222,D); bolt(x,113,z,12)
 group='Swingarm and drive'
 for s in (-1,1):
@@ -114,7 +114,7 @@ group='Tank and tail'
 stations=[(710,69,395,402,417),(728,89,344,375,451),(760,108,317,349,481),(798,131,288,333,486),(852,148,255,319,461),(885,153,254,311,455),(934,155,256,324,448),(1005,150,269,345,437),(1052,143,302,362,431),(1084,136,351,374,426),(1127,107,377,398,450),(1172,65,448,455,470)]
 v=[]; f=[]
 for i,(x,w,t,h,bottom) in enumerate(stations):
- half=[(0,t),(.32*w,t),(.63*w,t+(h-t)*.24),(.93*w,h-5),(w,h),(w,h+4),(.96*w,bottom-12),(.93*w,bottom-3),(.84*w,bottom),(0,bottom)]
+ half=[(0,t),(.39*w,t),(.69*w,t+(h-t)*.19),(.93*w,h-5),(w,h),(w,h+4),(.96*w,bottom-12),(.93*w,bottom-3),(.84*w,bottom),(0,bottom)]
  section=half+[(-y,z) for y,z in half[-2:0:-1]]; n=len(section)
  v.extend((x,y,z) for y,z in section)
  if i:
@@ -146,9 +146,9 @@ for s in (-1,1):
  panel([(1248,577),(1273,565),(1295,610),(1270,620)],s*120,8,O)
  panel([(1280,579),(1350,575),(1374,616),(1398,763),(1371,756)],s*124,19,W,5,8)
  for x,z in [(1339,636),(1367,701)]:bolt(x,s*135,z,5)
-line([(1185,80,480),(1158,78,621),(1221,83,671),(1244,83,724)],4,K)
-panel([(1213,795),(1225,711),(1245,688),(1278,722),(1263,767)],104,58,C,8,7)
-for z in (713,777):bolt(1235,110,z)
+line([(1185,-80,480),(1158,-78,621),(1221,-83,671),(1244,-83,724)],4,K)
+panel([(1213,795),(1225,711),(1245,688),(1278,722),(1263,767)],-104,58,C,8,7)
+for z in (713,777):bolt(1235,-110,z)
 # Front mudguard, curved across the tyre
 v=[]; f=[]
 for i in range(41):
@@ -280,6 +280,36 @@ sc.render.resolution_x=1620; sc.render.resolution_y=1080; sc.render.resolution_p
 op.object.select_all(action='DESELECT')
 # Catalogue view: match the reference pixel grid and retract display stand.
 profile=sc.camera
+# Additional reference viewpoints and rear hardware
+for name,loc in [('Drive',(-2.95,3.65,1.95)),('Stock',(-3.1,-3.65,1.84)),('Left',(2.8,3.85,1.85))]:
+ op.object.camera_add(location=loc); cam=b.context.object; cam.name=name; aim(cam); cam.data.lens=68
+sc.camera=profile
+group='Tail structure'
+loft([(96,41,399,434),(139,48,390,423),(213,45,377,404),(283,62,348,393)],K,.4)
+for s in (-1,1):
+ line([(243,s*65,344),(281,s*117,350),(363,s*133,378),(412,s*108,432)],9,K)
+ rod((247,s*54,390),(243,s*143,392),8,K,2)
+ line([(91,s*32,466),(87,s*78,476),(73,s*78,513),(68,s*19,518)],5,K)
+ rod((87,s*78,476),(87,s*85,476),5,A,1,n=6)
+ for j in range(6):
+  y=s*(5+8*j); rod((55,y,412),(60,y,429),1.3,F)
+ rod((520,s*158,678),(490,s*168,602),8,A,2,n=8)
+ for j in range(6):disc(491+j*3,s*175,606+j*8,3,4,D,.4)
+# Chain-side sprocket and selector
+for r,m,y in [(67,D,-113),(57,K,-116),(36,A,-119),(29,D,-122)]:disc(296,y,771,r,4,m)
+for i in range(6):
+ a=tau*i/6; bolt(296+46*cos(a),-122,771+46*sin(a),5)
+line([(685,-177,801),(744,-174,832),(821,-178,816)],6,D)
+rod((821,-174,816),(821,-218,816),9,T,2)
+for i in range(7):disc(821,-180-i*6,816,10,2,K,.5)
+# Top clamp, bar ends and indicator stems
+for s in (-1,1):
+ rod((1199,s*65,318),(1210,s*164,314),6,K)
+ rod((1044,s*281,243),(1039,s*314,247),16,K,3,13)
+ rod((1128,s*94,275),(1128,s*94,259),16,A,2,n=6)
+ rod((1128,s*94,260),(1128,s*94,256),10,D,1,n=6)
+ rod((1129,s*44,264),(1129,s*94,272),14,A,2,n=8)
+ rod((1115,s*45,261),(1143,s*45,261),12,A,2,n=8)
 nt=sc.world.node_tree
 ray=nt.nodes.new('ShaderNodeLightPath')
 strength=nt.nodes.new('ShaderNodeMath'); strength.operation='MULTIPLY_ADD'; strength.inputs[1].default_value=12; strength.inputs[2].default_value=.65
@@ -288,7 +318,12 @@ group='Profile details'
 for s in (-1,1):
  panel([(712,399),(776,441),(750,472),(678,472)],s*111,50,L,5)
  panel([(1025,59),(1042,48),(1061,54),(1098,111),(1100,132),(1036,120)],s*324,26,K,7,12)
- line([(1042,s*322,115),(1080,s*280,140),(1090,s*170,211)],5,K)
+ # Single mirror stem; black lever and rounded tip
+ line([(1085,s*138,233),(1119,s*192,244),(1091,s*300,274)],5,K)
+ disc(1091,s*300,274,7,10,K,3)
+ rod((1068,s*183,229),(1044,s*283,243),18,T,2)
+ line([(241,s*124,391),(216,s*144,392),(211,s*174,388)],5,K)
+ rod((528,s*96,662),(464,s*89,618),10,K,2)
  panel([(1102,228),(1117,208),(1144,217),(1142,244),(1113,249)],s*55,55,K,3)
  line([(795,s*28,290),(865,s*35,257),(990,s*35,269),(1078,s*39,344)],3,D)
  rod((90,s*40,490),(83,s*85,490),6,K)
