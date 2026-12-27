@@ -678,7 +678,14 @@ def intervals_without_openings(length, openings, z0, z1):
     return spans
 
 
-def wall(facade, bottom, top, openings=(), lap=False, inside=LINING):
+def wall(facade, bottom, top, openings=(), lap=False, inside=LINING,
+         butt=(False, False), lining_ends=(False, False)):
+    # A through wall owns the corner. Stop perpendicular cores against it,
+    # without shifting facade coordinates, windows, doors or exterior cladding.
+    def span(l, r, depth, ends):
+        return (max(l, depth) if ends[0] else l,
+                min(r, facade.length-depth) if ends[1] else r)
+
     # Only the two blank garage returns have a nonstandard inside face.
     core = inside - 0.015
     assert core > 0 and (inside == LINING or not openings)
@@ -688,7 +695,7 @@ def wall(facade, bottom, top, openings=(), lap=False, inside=LINING):
     geo = Geometry()
     for low, high in zip(levels[:-1], levels[1:]):
         for l, r in intervals_without_openings(facade.length, openings, low, high):
-            facade.solid(geo, l, r, -core, 0, low, high)
+            facade.solid(geo, *span(l, r, core, butt), -core, 0, low, high)
     geo.finish(facade.name + ' | closed exterior shell', M['siding'] if lap else M['stucco'])
     ground_level = bottom < UPPER_FLOOR - 0.1
     lined = BUILD_FIRST_FLOOR if ground_level else BUILD_SECOND_FLOOR
@@ -702,10 +709,12 @@ def wall(facade, bottom, top, openings=(), lap=False, inside=LINING):
             if high <= low:
                 continue
             for l, r in intervals_without_openings(facade.length, openings, low, high):
-                facade.solid(lining, l, r, -inside, -core, low, high)
+                l, r = span(l, r, core, butt)
+                facade.solid(lining, *span(l, r, LINING, lining_ends), -inside, -core, low, high)
         for l, r in intervals_without_openings(facade.length, openings,
                                                floor_z, floor_z + 0.10):
-            facade.solid(skirting, l, r, -inside - 0.013, -inside,
+            l, r = span(l, r, LINING + .013, butt)
+            facade.solid(skirting, *span(l, r, LINING, lining_ends), -inside - 0.013, -inside,
                          floor_z, floor_z + 0.10)
         lining.finish('Interior | ' + facade.name + ' drywall lining', M['int_wall'])
         skirting.finish('Interior | ' + facade.name + ' baseboard', M['int_trim'])
@@ -1091,14 +1100,22 @@ if BUILD_FIRST_FLOOR or BUILD_SECOND_FLOOR:
                                (hole_x1, FRONT, W, BACK),
                                (hole_x0, FRONT, hole_x1, hole_y0),
                                (hole_x0, hole_y1, hole_x1, BACK)):
-            ceiling.box((x0, y0, plate_bottom), (x1, y1, UPPER_FLOOR))
+            # Bury the slab rim inside the shell, keeping the stair cutout
+            # and the continuous ceiling at the open garage bay unchanged.
+            edge = .10
+            front_edge = FRONT + edge
+            if y0 == FRONT and x0 < GARAGE_W:
+                ceiling.box((max(edge,x0), FRONT, plate_bottom),
+                            (min(GARAGE_W,x1), front_edge, UPPER_FLOOR))
+            ceiling.box((max(edge,x0), max(front_edge,y0), plate_bottom),
+                        (min(W-edge,x1), min(BACK-edge,y1), UPPER_FLOOR))
         ceiling.finish('Interior | shared upper floor plate - stair opening', M['int_ceiling'])
     if BUILD_FIRST_FLOOR and BUILD_FIRST_FLOOR_CEILINGS:
         box('Interior | forward garage ceiling', (0.19, 0.19, GARAGE_EAVE - 0.015),
             (GARAGE_W - 0.19, FRONT, GARAGE_EAVE), M['int_ceiling'])
 else:
-    box('Upper story sealed underside', (0, FRONT, UPPER_FLOOR - 0.16),
-        (W, BACK, UPPER_FLOOR), M['stucco'])
+    box('Upper story sealed underside', (.10, FRONT+.10, UPPER_FLOOR - 0.16),
+        (W-.10, BACK-.10, UPPER_FLOOR), M['stucco'])
 
 front_garage = Facade('Garage front', (0, 0), (1, 0), (0, -1), GARAGE_W)
 wall(front_garage, FF, GARAGE_EAVE,
@@ -1108,17 +1125,18 @@ wall(Facade('Garage right return', (GARAGE_W, 0), (0, 1), (1, 0), FRONT), FF, GA
 entry = Facade('Recessed entry', (GARAGE_W, FRONT), (1, 0), (0, -1), W - GARAGE_W)
 wall(entry, FF, UPPER_FLOOR,
      [opening('den window', (FOYER_X - DEN_SIDE_T / 2 - GARAGE_W) / 2, 0.92, FF + 0.58, 1.52),
-      opening('front entrance', entry_center_x - GARAGE_W, 0.965, FF, DOOR_HEIGHT + 0.05, 'entry')], lap=True)
-wall(Facade('Left main lower', (0, FRONT), (0, 1), (-1, 0), BACK - FRONT), FF, UPPER_FLOOR)
+      opening('front entrance', entry_center_x - GARAGE_W, 0.965, FF, DOOR_HEIGHT + 0.05, 'entry')], lap=True, butt=(False, True))
+wall(Facade('Left main lower', (0, FRONT), (0, 1), (-1, 0), BACK - FRONT), FF, UPPER_FLOOR,
+     lining_ends=(False, True))
 # Facade coordinates start at FRONT; wall() cuts both shell and interior lining
 # and builds matching casing, sash and separate transparent glazing panes.
 wall(Facade('Right main lower', (W, FRONT), (0, 1), (1, 0), BACK - FRONT), FF, UPPER_FLOOR,
      [opening('stair foot window', STAIR_WINDOW_Y - FRONT, STAIR_WINDOW_WIDTH,
-              STAIR_WINDOW_SILL_Z, STAIR_WINDOW_HEIGHT)])
+              STAIR_WINDOW_SILL_Z, STAIR_WINDOW_HEIGHT)], lining_ends=(True, True))
 rear_lower = Facade('Rear ground floor', (0, BACK), (1, 0), (0, 1), W)
 wall(rear_lower, FF, UPPER_FLOOR,
      [opening('lanai sliding doors', 2.36, 2.74, FF + 0.025, DOOR_HEIGHT, 'slider'),
-      opening('great room triple window', 7.35, 2.91, FF + 0.68, 1.68)])
+      opening('great room triple window', 7.35, 2.91, FF + 0.68, 1.68)], butt=(True, True))
 
 front_upper = Facade('Upper front FH-1', (0, FRONT), (1, 0), (0, -1), W)
 wall(front_upper, UPPER_FLOOR, UPPER_EAVE,
