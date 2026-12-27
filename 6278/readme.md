@@ -11,3 +11,14 @@
 
 ## Grill
 [On Amazon](https://a.co/d/0hB9trne), [pics](https://imgur.com/a/TnoItyz)
+
+
+
+
+
+
+
+
+```
+Ok, great. I've put a bunch of photos in here C:\Users\timh\Downloads\real\real_home  you can reference. The home needs some work. It needs to have pot and pan drawers to the left and right of the range. It needs a trash pullout in the kitchen island (side close to pool). Recessed lights are there too (you will see them drawn onto the floorplan, but the floorplan is reverssed mind you). Please review these thoroughly and make adjustments as necessary.
+```
