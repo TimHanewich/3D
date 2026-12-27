@@ -435,6 +435,15 @@ for s in (-1,1):
  for j in range(4):disc(1046+j*2,s*(276-j*6),242-j,18,1,J,.3)
 rod((895,0,250),(895,0,244),15,alloy,1,n=6)
 panel([(896,243),(914,243),(914,248),(896,248)],9,18,alloy,1)
+# Pitch the upper clamp, roundel and socket heads toward the rider.
+b.context.view_layer.update()
+pivot=P((1105,0,230))
+tilt=Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(-10),4,'Y') @ Matrix.Translation(-pivot)
+for part in sc.objects:
+ if part.type!='MESH' or not part.name.startswith('Steering bridge |'):continue
+ pts=[part.matrix_world@Vector(c) for c in part.bound_box]
+ if max(abs(p.y) for p in pts)<57*S and min(p.z for p in pts)>(1004-236)*S and min(p.x for p in pts)>(1070-810)*S:
+  part.matrix_world=tilt@part.matrix_world
 # Rider reference camera
 op.object.camera_add(location=P((430,0,-264))); cockpit=b.context.object; cockpit.name='Cockpit'
 cockpit.rotation_euler=(P((1050,0,259))-cockpit.location).to_track_quat('-Z','Y').to_euler(); cockpit.data.lens=30; cockpit.data.clip_start=.01
