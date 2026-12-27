@@ -3,7 +3,7 @@
 """Honor / Grand Park — FH-1 exterior and both interior floors.
 
 Run this entire file in Blender's Text Editor. No add-ons or external textures.
-Creates only mesh objects and materials in the HONOR_FH1 collection; rerunning
+Creates meshes, materials and optional lights in the HONOR_FH1 collection; rerunning
 replaces only this script's collection. Existing scene objects are untouched.
 
 REFERENCE / LIMITATIONS
@@ -78,12 +78,13 @@ REFERENCE / LIMITATIONS
   utility connections/HVAC are inferred.
   SECOND_FLOOR_CUTAWAY omits main roof/soffits and upper ceiling for inspection;
   restore False and rerun before a complete-house export. No loose furniture
-  or lights are added. Interior finishes and equipment details are inferred.
+  is added. Interior finishes and equipment details are inferred.
   Source reviewed only; execute and inspect in Blender before final export.
 
 Coordinates: meters; X left/right, +Y toward rear, +Z up. Front faces -Y.
 Designed for Blender 3.6+ using direct mesh creation, not context-sensitive ops.
-No cameras, lights, ground plane, landscaping or world changes.
+No cameras, ground plane, landscaping or world changes. Set ENABLE_REAL_LIGHTING
+False and rerun for mesh-only exports without fixture emission.
 Lit Principled materials are the default; lighting reveals siding and shingles.
 Retains the selected base colors, including the #C6C6C6 house paint override.
 Sets scene-wide Standard/sRGB color management; no companion script required.
@@ -139,8 +140,11 @@ BUILD_FIRST_FLOOR = True
 BUILD_FIRST_FLOOR_CEILINGS = True  # Upper-floor support remains when floor 2 is on
 BUILD_FIRST_FLOOR_FIXTURES = True  # Kitchen, pantry shelves and powder fixtures
 TRASH_OPEN = 0.0                 # 0 closed, 1 fully extended into the working aisle
-UNDER_CABINET_STRENGTH = 32.0   # Warm LED strips; 0 turns off emission
-BUILD_LIGHT_TRIM = True          # Fixture meshes, no Blender light sources
+ENABLE_REAL_LIGHTING = True      # False for mesh-only walkthrough exports
+UNDER_CABINET_STRENGTH = 32.0   # 0 turns off the strips
+RECESSED_WATTS = 9.0             # Blender light power per downlight
+COACH_WATTS = 12.0               # Per garage lantern
+BUILD_LIGHT_TRIM = True          # Ceiling fixtures and under-cabinet strips
 BUILD_COACH_LIGHTS = True        # Pair marked at the garage on the electrical plan
 assert 0 <= TRASH_OPEN <= 1
 FIRST_FLOOR_REFRIGERATOR = False  # Brochure marks the refrigerator optional
@@ -338,6 +342,8 @@ def clear_owned_collection():
             bpy.data.objects.remove(obj, do_unlink=True)
             if isinstance(data, bpy.types.Mesh) and data.users == 0:
                 bpy.data.meshes.remove(data)
+            elif isinstance(data, bpy.types.Light) and data.get(TAG) and data.users == 0:
+                bpy.data.lights.remove(data)
         bpy.data.collections.remove(old)
     for mat in list(bpy.data.materials):
         if mat.get(TAG) and mat.users == 0:
@@ -1683,18 +1689,21 @@ def build_first_floor_fixtures():
             (0.207, y0, counter_z), (0.225, y1, upper_base), M['int_tile'])
     if BUILD_LIGHT_TRIM:
         # Two slim channels just behind the door fronts. Only the underside
-        # emits, so Cycles lights the counters without extra light objects.
+        # emits, with a matching downward area light along each run.
         lens = material('Kitchen | warm LED diffuser', (1.0, 0.94, 0.84))
         inputs = lens.node_tree.nodes.get('Principled BSDF').inputs
         color = 'Emission Color' if 'Emission Color' in inputs else 'Emission'
         inputs[color].default_value = (1.0, 0.73, 0.47, 1.0)
-        inputs['Emission Strength'].default_value = UNDER_CABINET_STRENGTH
+        # Area lights supply the spill in both Eevee and Cycles; avoid double lighting.
+        inputs['Emission Strength'].default_value = UNDER_CABINET_STRENGTH / 8 if ENABLE_REAL_LIGHTING else 0.0
         strips = Geometry()
         for a, b in ((start, y_left), (y_right, end)):
             a, b = a + INCH, b - INCH
             bottom = upper_base - 0.012
             strips.box((0.478, a, bottom), (0.502, b, upper_base))
             strips.indices[-6] = 1  # First face of each box faces down.
+            fixture_light('Kitchen LED', (0.49, (a + b) / 2, bottom - 0.002),
+                          UNDER_CABINET_STRENGTH / 8, 'RECTANGLE', b - a)
         led = strips.finish('Lighting | Kitchen | under-cabinet LEDs', [M['int_trim'], lens])
         led['level'], led['fixture_count'] = 1, 2
     # 36-inch clear refrigerator bay with 74-inch head height.
@@ -2486,8 +2495,44 @@ def build_second_floor():
                                       'Master bath upgrade follows masterbath.png; master bedroom tray ceiling added with inferred dimensions.')
 
 
+def fixture_light(name, position, watts, shape='DISK', length=None):
+    """Local -Z points down. Light objects bypass Geometry.finish's mirror."""
+    if not ENABLE_REAL_LIGHTING or watts <= 0:
+        return
+    x, y, z = position
+    data = bpy.data.lights.new('Honor | ' + name, 'POINT' if shape == 'POINT' else 'AREA')
+    data[TAG] = True
+    data.energy = watts
+    data.color = (1.0, 0.76, 0.54) if shape == 'DISK' else (1.0, 0.68, 0.41)
+    data.use_shadow = True
+    if shape == 'POINT':
+        data.shadow_soft_size = 0.027
+    else:
+        data.shape = shape
+        data.size = 0.12 if shape == 'DISK' else 0.024
+        if length is not None:
+            data.size_y = length
+    obj = bpy.data.objects.new(data.name, data)
+    obj[TAG] = True
+    obj.location = (W - x if RIGHT_HAND_GARAGE else x, y, z)
+    COL.objects.link(obj)
+
+
+def glowing_material(name, rgb, strength):
+    mat = material(name, rgb)
+    if ENABLE_REAL_LIGHTING:
+        inputs = mat.node_tree.nodes.get('Principled BSDF').inputs
+        color = 'Emission Color' if 'Emission Color' in inputs else 'Emission'
+        inputs[color].default_value = (1.0, 0.76, 0.54, 1.0)
+        inputs['Emission Strength'].default_value = strength
+    return mat
+
+
 def ceiling_group(room, level, z, points, prewire=False):
-    # Shallow stepped trim, inset shadow and lens. No booleans or light objects.
+    # Place emitters just below the lens, never inside the ceiling.
+    if not prewire:
+        for i, (x, y) in enumerate(points, 1):
+            fixture_light('%s downlight %d' % (room, i), (x, y, z - 0.014), RECESSED_WATTS)
     # Plan marks are centers. Diameters and trim profiles are inferred.
     g = Geometry()
     for x, y in points:
@@ -2499,7 +2544,7 @@ def ceiling_group(room, level, z, points, prewire=False):
                      for i in range(16)], (0, 0, 0.002 if drop > 0.008 else drop), material_index)
     label = 'prewire caps' if prewire else 'recessed trim'
     obj = g.finish('Lighting | ' + room + ' | ' + label,
-                   [M['int_trim'], M['int_dark'], M['int_ceiling']])
+                   [M['int_trim'], M['int_dark'], M['downlight_lens']])
     obj['level'] = level
     obj['fixture_count'] = len(points)
     obj['fixture_type'] = label
@@ -2509,6 +2554,8 @@ def build_lighting():
     # real_home 135204/217 standard, 135225/229 blue selections. 135238/244
     # are spacing guides ONLY. In these rotated plans the pool is on the left:
     # page-down = +X, page-left = +Y before Geometry.finish mirrors once.
+    M['downlight_lens'] = (glowing_material('Downlight lens', (0.96, 0.95, 0.91), 2.0)
+                           if ENABLE_REAL_LIGHTING and RECESSED_WATTS > 0 else M['int_ceiling'])
     def four(x, y, dx, dy):
         return [(x + i * dx * INCH, y + j * dy * INCH) for i in (-1, 1) for j in (-1, 1)]
 
@@ -2551,7 +2598,8 @@ def build_lighting():
 def garage_lanterns():
     # Farmhouse coach pair, 10.5 x 21 x 10 inches, open frames for export.
     bronze = material('coach lantern | oil rubbed bronze', (0.20, 0.175, 0.145))
-    bulb = material('coach lantern | warm bulb', (1.0, 0.89, 0.67))
+    bulb = glowing_material('coach lantern | warm bulb', (1.0, 0.89, 0.67),
+                            3.0 if COACH_WATTS > 0 else 0.0)
     for center in (0.27, GARAGE_W - 0.27):
         g = Geometry()
         def p(x, y, h):
@@ -2574,6 +2622,7 @@ def garage_lanterns():
             g.prism([p(r * math.cos(a), -5.45, 19.1 + r * math.sin(a))
                      for r, a in ((1.9, t), (1.9, u), (1.56, u), (1.56, t))], (0, 0.3 * INCH, 0))
         g.finish('Garage | arched coach lantern', bronze)
+        fixture_light('Garage coach', p(0, -5.3, 5.6), COACH_WATTS, 'POINT')
         interior_oval('coach bulb', p(0, -5.3, 7),
                       [(r * INCH, r * INCH, h * INCH) for r, h in ((0.4, 0), (1.3, 1),
                         (1.3, 3.6), (0.7, 5), (0.7, 6))], bulb, 10)
@@ -2614,7 +2663,8 @@ print('Frame-only glazing: removed %d pane objects.' % removed_glazing)
 # Selection, cameras, lighting, world and units are unchanged.
 # Standard/sRGB color management is configured above.
 bpy.context.view_layer.update()
-print('Honor FH-1 house created: %d mesh objects in %s.' % (len(COL.objects), COLLECTION_NAME))
+print('Honor FH-1 house created: %d objects in %s, including %d lights.' %
+      (len(COL.objects), COLLECTION_NAME, sum(o.type == 'LIGHT' for o in COL.objects)))
 print('Front is -Y. Unseen elevations and roof dimensions are approximations.')
 print('Glazing: empty openings with frames and window grids retained; no glass panes.')
 print('GLB: re-export the rebuilt house to apply frame-only glazing.')
