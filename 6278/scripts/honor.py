@@ -121,7 +121,7 @@ PORCH_PITCH = 0.42
 SIDING_EXPOSURE = 0.165
 MODEL_SHINGLES = True            # actual clipped, overlapping shingle geometry
 SHINGLE_WIDTH = 0.305
-SHINGLE_EXPOSURE = 0.145
+SHINGLE_EXPOSURE = 0.33  # estimated Saxony slate course
 SEED = 1701
 
 # GLB / Three.js glazing: lightweight alpha blending, not refractive glass.
@@ -142,6 +142,7 @@ TRASH_OPEN = 0.0                 # 0 closed, 1 fully extended into the working a
 ENABLE_REAL_LIGHTING = True      # False for mesh-only walkthrough exports
 UNDER_CABINET_STRENGTH = 32.0   # 0 turns off the strips
 RECESSED_WATTS = 9.0             # Blender light power per downlight
+GARAGE_LED_WATTS = 32.0          # per 48-inch fixture
 COACH_WATTS = 12.0               # Per garage lantern
 BUILD_LIGHT_TRIM = True          # Ceiling fixtures and under-cabinet strips
 BUILD_COACH_LIGHTS = True        # Pair marked at the garage on the electrical plan
@@ -169,7 +170,9 @@ FOYER_X = GARAGE_EXTENSION_X + HALF_WALL + 140 * INCH + DEN_SIDE_T / 2
 # den.png: enclose the former leisure room; double doors open into the den
 # near the cafe end of the foyer. Width/height inferred to fit the existing shell.
 DEN_DOOR_WIDTH = 1.50
-DEN_DOOR_HEIGHT = 2.13
+DOOR_HEIGHT = 96 * INCH
+DOOR_OPENING = DOOR_HEIGHT + 0.04  # jamb, floor and operating clearance
+DEN_DOOR_HEIGHT = DOOR_OPENING
 DEN_DOOR_REAR_MARGIN = 0.20
 DEN_DOORS_OPEN = True            # Static 90-degree inward leaves; False closes both
 DEN_DOOR_Y1 = DEN_REAR_Y - DEN_DOOR_REAR_MARGIN
@@ -403,7 +406,10 @@ def material(name, rgb, roughness=0.65, noise=0.0, metallic=0.0):
     mat.diffuse_color = rgba
     bsdf = mat.node_tree.nodes.get('Principled BSDF')
     bsdf.inputs['Base Color'].default_value = rgba
-    # Base Color only; legacy roughness/noise/metallic arguments are ignored.
+    # Preserve existing flat finishes except for selected upgrade materials.
+    if metallic == 1 or name.startswith(('near black factory', 'White glazed')):
+        bsdf.inputs['Metallic'].default_value = metallic
+        bsdf.inputs['Roughness'].default_value = roughness
     return mat
 
 
@@ -449,7 +455,7 @@ M = {
     'blue_edge': paint('shutter battens and braces', 'Witchcraft', 0.53),
     'door': paint('front entry door', 'SkyDiving', 0.53),
     'brackets': paint('gable brackets', 'Witchcraft', 0.54),
-    'wood': material('near black factory window frames', (0.14, 0.155, 0.17), 0.54),
+    'wood': material('near black factory window frames', (0.14, 0.155, 0.17), 0.34, metallic=0.48),
     'garage': paint('garage door', 'Witchcraft', 0.57),
     'panel': paint('garage raised panels', 'Witchcraft', 0.54),
     'recess': material('neutral dark panel and sash recesses', (0.12, 0.135, 0.15), 0.76),
@@ -457,12 +463,28 @@ M = {
     'clear_glass': transparent_glass_material(),
     'concrete': material('foundation and porch slab', (0.61, 0.60, 0.55), noise=0.003),
     'roofbase': material('dark charcoal roof underlay', (0.18, 0.185, 0.195), 0.88),
+    'chrome': material('Polished chrome', (.94, .96, .99), .15, metallic=1),
+    'tile_white': material('White glazed wall tile', (.97, .97, .97), .28),
+    'tile_joint': material('Light gray grout', (.76, .77, .78)),
     'metal': material('black door hardware', (0.105, 0.115, 0.125), 0.3, metallic=0.75),
 }
-SHINGLES = [material('charcoal gray roof shingle %02d' % i,
-                    (0.335 * f, 0.34 * f, 0.35 * f), 0.9, noise=0.0015)
-            for i, f in enumerate((0.83, 0.90, 0.96, 1.0, 1.045, 1.09, 1.14))]
+SHINGLES = [material('Saxony Slate dark charcoal blend %02d' % i,
+                    (0.39 * f, 0.398 * f, 0.408 * f), 0.9, noise=0.0015)
+            for i, f in enumerate((.89, .93, .97, 1.0, 1.03, 1.065, 1.10))]
 
+
+# Subtle stone variation in object space keeps adjacent roof planes consistent.
+for slate in SHINGLES:
+    tree = slate.node_tree
+    tex = tree.nodes.new('ShaderNodeTexNoise')
+    tex.inputs['Scale'].default_value = 9
+    tex.inputs['Detail'].default_value = 5
+    ramp = tree.nodes.new('ShaderNodeValToRGB')
+    for stop, factor in zip(ramp.color_ramp.elements, (.66, 1.34)):
+        stop.color = tuple(c * factor for c in slate.diffuse_color[:3]) + (1,)
+    tree.links.new(tree.nodes.new('ShaderNodeTexCoord').outputs['Object'], tex.inputs['Vector'])
+    tree.links.new(tex.outputs['Fac'], ramp.inputs['Fac'])
+    tree.links.new(ramp.outputs['Color'], tree.nodes.get('Principled BSDF').inputs['Base Color'])
 
 # Interior finishes are shared by both floors, not additional exterior paints.
 if BUILD_FIRST_FLOOR or BUILD_SECOND_FLOOR:
@@ -750,8 +772,8 @@ def window(f, op, slider=False):
         for l, r in ((a, a + 0.035), (b - 0.035, b)):
             f.solid(reveal, l, r, -0.205, -0.06, z, t)
         for low, high in ((z, z + 0.035), (t - 0.035, t)):
-            f.solid(reveal, a, b, -0.205, -0.06, low, high)
-        reveal.finish(f.name + ' | ' + op['name'] + ' open perimeter reveal', M['trim'])
+            f.solid(reveal, a + 0.035, b - 0.035, -0.205, -0.06, low, high)
+        reveal.finish(f.name + ' | ' + op['name'] + ' open perimeter reveal', M['wood'] if slider else M['trim'])
     if clear:
         # Thin double-sided sheets avoid duplicate front/back alpha layers.
         # Slider and triple-window panes remain individually sortable objects.
@@ -771,7 +793,7 @@ def window(f, op, slider=False):
     for l, r in ((a, a + 0.046), (b - 0.046, b)):
         f.solid(g, l, r, -0.085, -0.012, z, t)
     for low, high in ((z, z + 0.048), (t - 0.048, t)):
-        f.solid(g, a, b, -0.085, -0.012, low, high)
+        f.solid(g, a + 0.046, b - 0.046, -0.085, -0.012, low, high)
     if slider:
         for i in (1, 2):
             u = a + (b - a) * i / 3
@@ -789,7 +811,7 @@ def window(f, op, slider=False):
         f.solid(g, c - 0.012, c + 0.012, -0.062, -0.014, meeting + 0.027, t - 0.035)
         mid = (meeting + t) / 2
         f.solid(g, a + 0.035, b - 0.035, -0.062, -0.014, mid - 0.012, mid + 0.012)
-    g.finish(f.name + ' | ' + op['name'] + ' sash and muntins', M['trim'] if slider else M['wood'], 0.001)
+    g.finish(f.name + ' | ' + op['name'] + ' sash and muntins', M['wood'], 0.001)
     if op['shutters']:
         for side in (-1, 1):
             shutter(f, op, side)
@@ -884,7 +906,7 @@ def entry_door(f, op):
                z - 0.015, INTERIOR_FLOOR_Z, M['concrete'])
         return
     f.part('front door shadow reveal', a, b, -0.13, -0.09, z, t, M['recess'])
-    f.part('pale blue gray front door', a + 0.026, b - 0.026, -0.085, -0.028, z + 0.02, t - 0.025, M['door'])
+    f.part('pale blue gray front door', a + 0.026, b - 0.026, -0.085, -0.028, z + 0.025, t - 0.025, M['door'])
     raised_panel(f, 'door tall upper panel', a + 0.14, b - 0.14, z + 0.80, t - 0.16, M['door'], -0.025)
     raised_panel(f, 'door lower panel', a + 0.14, b - 0.14, z + 0.18, z + 0.68, M['door'], -0.025)
     f.part('door threshold', a - 0.02, b + 0.02, -0.12, 0.17, z - 0.015, z + 0.017, M['concrete'])
@@ -945,7 +967,7 @@ def roof_surface(name, points, across):
     row = 0
     while min_v + row * SHINGLE_EXPOSURE < max_v:
         y = min_v + row * SHINGLE_EXPOSURE
-        x = min_u - SHINGLE_WIDTH + (row % 3) * SHINGLE_WIDTH / 3
+        x = min_u - SHINGLE_WIDTH + (row % 2) * SHINGLE_WIDTH / 2
         while x < max_u:
             polygon = clip_polygon([(x + 0.0018, y), (x + SHINGLE_WIDTH - 0.0018, y),
                                     (x + SHINGLE_WIDTH - 0.0018, y + SHINGLE_EXPOSURE + 0.042),
@@ -957,12 +979,12 @@ def roof_surface(name, points, across):
                 if area > 1e-7:
                     # Butt lifted above prior course; uphill end lies near deck.
                     ring = [origin + u * a + v * b + normal *
-                            (0.008 + 0.010 * (1 - (b - y) / (SHINGLE_EXPOSURE + 0.042)))
+                            (0.022 + 0.023 * (1 - (b - y) / (SHINGLE_EXPOSURE + 0.042)))
                             for a, b in polygon]
-                    geo.prism(ring, -normal * 0.006, rng.randrange(len(SHINGLES)))
+                    geo.prism(ring, -normal * 0.020, rng.randrange(len(SHINGLES)))
             x += SHINGLE_WIDTH
         row += 1
-    geo.finish(name + ' | staggered individual shingles', SHINGLES)
+    geo.finish(name + ' | half-bond slate tiles', SHINGLES)
 
 
 def horizontal_fascia(name, a, b, height=0.18, width=0.105):
@@ -985,8 +1007,8 @@ def ridge_caps(name, a, b, width=0.20):
     across.normalize()
     g = Geometry()
     for i in range(count):
-        p = a + delta * i / count + Vector((0, 0, 0.030))
-        q = a + delta * min((i + 1.14) / count, 1.0) + Vector((0, 0, 0.030))
+        p = a + delta * i / count + Vector((0, 0, 0.062))
+        q = a + delta * min((i + 1.0) / count, 1.0) + Vector((0, 0, 0.062))
         # Folded cap, deliberately not a terracotta/barrel tile.
         for side in (-1, 1):
             edge = across * width * side / 2 - Vector((0, 0, 0.043))
@@ -1027,13 +1049,13 @@ else:
 
 front_garage = Facade('Garage front', (0, 0), (1, 0), (0, -1), GARAGE_W)
 wall(front_garage, FF, GARAGE_EAVE,
-     [opening('two-car sectional door', GARAGE_W / 2, 4.8768, FF, 2.18, 'garage')], lap=True)
+     [opening('two-car sectional door', GARAGE_W / 2, 4.8768, FF, DOOR_HEIGHT, 'garage')], lap=True)
 wall(Facade('Garage left', (0, 0), (0, 1), (-1, 0), FRONT), FF, GARAGE_EAVE, inside=GARAGE_SIDE)
 wall(Facade('Garage right return', (GARAGE_W, 0), (0, 1), (1, 0), FRONT), FF, GARAGE_EAVE, inside=GARAGE_SIDE)
 entry = Facade('Recessed entry', (GARAGE_W, FRONT), (1, 0), (0, -1), W - GARAGE_W)
 wall(entry, FF, UPPER_FLOOR,
      [opening('den window', (FOYER_X - DEN_SIDE_T / 2 - GARAGE_W) / 2, 0.92, FF + 0.58, 1.52),
-      opening('front entrance', entry_center_x - GARAGE_W, 0.965, FF, 2.44, 'entry')], lap=True)
+      opening('front entrance', entry_center_x - GARAGE_W, 0.965, FF, DOOR_HEIGHT + 0.05, 'entry')], lap=True)
 wall(Facade('Left main lower', (0, FRONT), (0, 1), (-1, 0), BACK - FRONT), FF, UPPER_FLOOR)
 # Facade coordinates start at FRONT; wall() cuts both shell and interior lining
 # and builds matching casing, sash and separate transparent glazing panes.
@@ -1042,7 +1064,7 @@ wall(Facade('Right main lower', (W, FRONT), (0, 1), (1, 0), BACK - FRONT), FF, U
               STAIR_WINDOW_SILL_Z, STAIR_WINDOW_HEIGHT)])
 rear_lower = Facade('Rear ground floor', (0, BACK), (1, 0), (0, 1), W)
 wall(rear_lower, FF, UPPER_FLOOR,
-     [opening('lanai sliding doors', 2.36, 2.74, FF + 0.025, 2.37, 'slider'),
+     [opening('lanai sliding doors', 2.36, 2.74, FF + 0.025, DOOR_HEIGHT, 'slider'),
       opening('great room triple window', 7.35, 2.91, FF + 0.68, 1.68)])
 
 front_upper = Facade('Upper front FH-1', (0, FRONT), (1, 0), (0, -1), W)
@@ -1269,7 +1291,9 @@ def interior_partition(name, a, b, doors=(), thickness=INTERIOR_WALL_T,
     for l, r in intervals_without_openings(length, openings, floor_z, floor_z + 0.10):
         for sign in (-1, 1):
             depths = sorted((sign * thickness / 2, sign * (thickness / 2 + 0.012)))
-            solid(base, l, r, *depths, floor_z, floor_z + 0.10)
+            # Terminate skirting at the casing rather than inside its side face.
+            solid(base, l + (0.06 if l > 0 else 0),
+                  r - (0.06 if r < length else 0), *depths, floor_z, floor_z + 0.10)
     base.finish('Interior | ' + name + ' baseboards', M['int_trim'])
     trim = Geometry()
     for op in openings:
@@ -1278,7 +1302,7 @@ def interior_partition(name, a, b, doors=(), thickness=INTERIOR_WALL_T,
         # Narrow jambs and casing only; no panel spans the doorway.
         solid(trim, l, l + 0.018, -thickness / 2, thickness / 2, floor_z, top)
         solid(trim, r - 0.018, r, -thickness / 2, thickness / 2, floor_z, top)
-        solid(trim, l, r, -thickness / 2, thickness / 2, top - 0.018, top)
+        solid(trim, l + 0.018, r - 0.018, -thickness / 2, thickness / 2, top - 0.018, top)
         for sign in (-1, 1):
             d0, d1 = sorted((sign * thickness / 2, sign * (thickness / 2 + 0.015)))
             solid(trim, l - 0.06, l, d0, d1, floor_z, top + 0.06)
@@ -1536,18 +1560,18 @@ def build_first_floor():
     # Align the inside of the recessed wall with the den window wall.
     inside = FRONT + inset
     front_mid = (GARAGE_BAY_END + inside) / 2
-    interior_partition('garage to recessed den front', (GARAGE_EXTENSION_X, front_mid),
+    interior_partition('garage to recessed den front', (GARAGE_EXTENSION_X + half, front_mid),
                        (GARAGE_W, front_mid), thickness=inside - GARAGE_BAY_END)
     # Return across the short offset between the garage side and the den.
     return_y = (FRONT + GARAGE_BAY_END) / 2
     interior_partition('garage corner return', (GARAGE_W - GARAGE_SIDE, return_y),
                        (GARAGE_W, return_y), thickness=GARAGE_BAY_END - FRONT)
     interior_partition('garage rear mud entry', (inset, MUD_WALL_Y),
-                       (GARAGE_EXTENSION_X, MUD_WALL_Y), [(0.60, 0.86, 2.13)], thickness=0.19)
+                       (GARAGE_EXTENSION_X, MUD_WALL_Y), [(0.60, 0.86, DOOR_OPENING)], thickness=0.19)
     interior_partition('service rooms to kitchen', (inset, SERVICE_REAR_Y),
-                       (GARAGE_EXTENSION_X, SERVICE_REAR_Y), [(0.64, 0.92, 2.13)])
+                       (GARAGE_EXTENSION_X, SERVICE_REAR_Y), [(0.64, 0.92, DOOR_OPENING)])
     interior_partition('pantry side', (1.95, MUD_WALL_Y),
-                       (1.95, SERVICE_REAR_Y), [(0.27, 0.83, 2.13)])
+                       (1.95, SERVICE_REAR_Y), [(0.27, 0.83, DOOR_OPENING)])
     # den.png replaces the old wide leisure-to-cafe opening with a solid wall.
     # End the rear wall at the den/foyer junction: the foyer stays open to cafe.
     interior_partition('den rear enclosure', (GARAGE_EXTENSION_X, DEN_REAR_Y),
@@ -1571,7 +1595,7 @@ def build_first_floor():
         leaf['reference'] = 'den.png; inward-opening paired doors on foyer wall'
         leaf['open_angle_degrees'] = 90 if DEN_DOORS_OPEN else 0
     interior_partition('powder to foyer', (STAIR_X0, FRONT + inset),
-                       (STAIR_X0, POWDER_REAR_Y), [(0.66, 0.76, 2.13)], under_stairs=True)
+                       (STAIR_X0, POWDER_REAR_Y), [(0.66, 0.76, DOOR_OPENING)], under_stairs=True)
     interior_partition('powder rear beneath flight', (STAIR_X0, POWDER_REAR_Y),
                        (W - inset, POWDER_REAR_Y), under_stairs=True)
     interior_partition('enclosed front stair side', (STAIR_X0, POWDER_REAR_Y),
@@ -1588,10 +1612,10 @@ def build_first_floor():
         soffit = Geometry()
         for y0, y1 in zip(cuts[:-1], cuts[1:]):
             z0, z1 = under_stair_ceiling(y0), under_stair_ceiling(y1)
-            soffit.prism([(STAIR_X0 - half, y0, z0 - 0.012),
+            soffit.prism([(STAIR_X0 + half - 0.002, y0, z0 - 0.012),
                           (W - inset, y0, z0 - 0.012),
                           (W - inset, y1, z1 - 0.012),
-                          (STAIR_X0 - half, y1, z1 - 0.012)], (0, 0, 0.012))
+                          (STAIR_X0 + half - 0.002, y1, z1 - 0.012)], (0, 0, 0.012))
         soffit.finish('Interior | powder sloping ceiling beneath stairs', M['int_ceiling'])
 
     # User flooring revision: reuse the former upstairs oak plank material,
@@ -1614,13 +1638,13 @@ def build_first_floor():
     open_doors = FIRST_FLOOR_OPEN_DOORS
     interior_door_leaf('Interior | garage service door',
                        (0.83, MUD_WALL_Y + 0.10, z + 0.01),
-                       (0, 1, 0) if open_doors else (1, 0, 0), 0.81, 2.09, M['int_trim'])
+                       (0, 1, 0) if open_doors else (1, 0, 0), 0.81, DOOR_HEIGHT, M['int_trim'])
     interior_door_leaf('Interior | pantry door',
                        (1.95 + half + 0.025, MUD_WALL_Y + 1.075, z + 0.01),
-                       (1, 0, 0) if open_doors else (0, -1, 0), 0.78, 2.09, M['int_trim'])
+                       (1, 0, 0) if open_doors else (0, -1, 0), 0.78, DOOR_HEIGHT, M['int_trim'])
     interior_door_leaf('Interior | powder bath door',
                        (STAIR_X0 + half + 0.025, FRONT + inset + 0.685, z + 0.01),
-                       (1, 0, 0) if open_doors else (0, 1, 0), 0.71, 2.09, M['int_trim'])
+                       (1, 0, 0) if open_doors else (0, 1, 0), 0.71, DOOR_HEIGHT, M['int_trim'])
 
     # The upper plan shows the arrival toward the front, above the powder room.
     # The low rear steps continue beneath the upper plate; the opening need not
@@ -1723,15 +1747,76 @@ def build_first_floor():
 
 # Cabinet elevation 33-2143. Coordinates stay in the unmirrored plan frame.
 def shaker(g, x, a, b, low, high, sign=1):
-    """Recessed field with four raised rails; x is the field surface."""
-    w = min(0.052, (high - low) / 4)
-    rear, front = sorted((x - sign * 0.018, x))
-    g.box((rear, a, low), (front, b, high))
-    rear, front = sorted((x, x + sign * 0.011))
-    for y0, y1 in ((a, a + w), (b - w, b)):
-        g.box((rear, y0, low), (front, y1, high))
-    for z0, z1 in ((low, low + w), (high - w, high)):
-        g.box((rear, a + w, z0), (front, b - w, z1))
+    """Corban: eased edge, broad frame and stepped bevel into the field."""
+    w = min(.059, (high-low)*.25, (b-a)*.24)
+    start = len(g.vertices)
+    for inset, depth in ((0,-.018), (0,.009), (.002,.011), (w,.011),
+                         (w+.005,.006), (w+.009,.006), (w+.011,0)):
+        k = len(g.vertices)
+        for y, z in ((a+inset,low+inset),(b-inset,low+inset),
+                     (b-inset,high-inset),(a+inset,high-inset)):
+            g.vertices.append((x+sign*depth,y,z))
+        if k == start:
+            g.faces.append(tuple(range(k,k+4)))
+            g.indices.append(0)
+        else:
+            for i in range(4):
+                u, v = k+i, k+(i+1)%4
+                g.faces.append((u-4,v-4,v,u))
+                g.indices.append(0)
+    g.faces.append(tuple(range(k,k+4)))
+    g.indices.append(0)
+
+
+def vanity_front(f, a, b, depth, low, high):
+    g, pull = Geometry(), Geometry()
+    shaker(g, depth-.011, a+.003, b-.003, low, high)
+    horizontal_pull(pull, depth, (a+b)/2, high-.09)
+    for mesh, label, finish in ((g,' Corban door','int_trim'), (pull,' pull','chrome')):
+        mesh.vertices = [tuple(f.p(y,x,z)) for x,y,z in mesh.vertices]
+        mesh.finish(f.name+label, M[finish], .0007)
+
+
+def bath_faucet(f, center, depth, top):
+    """Widespread mixer. Sweep softened square sections around the arch."""
+    g = Geometry()
+    def p(u,d,h):
+        return f.p(center+u, depth+d, top+h)
+    def sweep(path, lateral=False):
+        start = len(g.vertices)
+        n = 24
+        for i, (u,d,h,w,r) in enumerate(path):
+            prev, nxt = path[max(0,i-1)], path[min(len(path)-1,i+1)]
+            angle = math.atan2(nxt[int(not lateral)]-prev[int(not lateral)], nxt[2]-prev[2])
+            k = len(g.vertices)
+            for j in range(n):
+                t = math.tau*j/n
+                def soft(x):
+                    return math.copysign(abs(x)**.52,x)
+                a, b = w*soft(math.cos(t)), r*soft(math.sin(t))
+                offset = b*math.cos(angle)
+                g.vertices.append(tuple(p(u+(offset if lateral else a), d+(a if lateral else offset), h-b*math.sin(angle))))
+                if i:
+                    q, v = k+j, k+(j+1)%n
+                    g.faces.append((q-n,v-n,v,q))
+                    g.indices.append(0)
+        for k in (start,k):
+            g.faces.append(tuple(range(k,k+n)))
+            g.indices.append(0)
+    for side in (-1,1):
+        x = side*.102
+        sweep([(x,0,h,r,r) for h,r in ((0,.032),(.004,.032),(.026,.022),(.055,.014),(.073,.012))])
+        sweep([(x+side*u,0,h,w,r) for u,h,w,r in ((0,.074,.012,.011),(0,.081,.012,.011),
+               (.007,.087,.012,.009),(.033,.089,.011,.007),(.081,.091,.013,.006))], True)
+    arch = [(0,0,h,r,r) for h,r in ((0,.034),(.004,.034),(.032,.023),(.067,.015),(.087,.014))]
+    for i in range(1,27):
+        t = i*2.48/26
+        arch.append((0,.076*(1-math.cos(t)),.087+.069*math.sin(t),.014+.005*(i/26)**4,.012))
+    sweep(arch)
+    sweep([(0,-.013,.065,.004,.004),(0,-.025,.103,.004,.004),(0,-.026,.108,.006,.006)])
+    obj = g.finish(f.name+' widespread faucet', M['chrome'])
+    for face in obj.data.polygons:
+        face.use_smooth = len(face.vertices)==4
 
 
 def horizontal_pull(g, x, y, z, sign=1):
@@ -1753,7 +1838,7 @@ def upper_pair(name, x, a, b, bottom, top, depth):
         pulls.box((front + 0.011, y - 0.007, bottom + 0.06),
                   (front + 0.039, y + 0.007, bottom + 0.205))
     g.finish('Interior | ' + name, M['int_trim'], 0.001)
-    pulls.finish('Interior | ' + name + ' pulls', M['metal'])
+    pulls.finish('Interior | ' + name + ' pulls', M['chrome'])
 
 
 def crown(name, x, a, b, z):
@@ -1794,7 +1879,7 @@ def build_first_floor_fixtures():
                 y = mid + side * 0.034
                 pulls.box((0.839, y - 0.007, z + 0.49), (0.872, y + 0.007, z + 0.65))
         fronts.finish('Interior | kitchen %s %d' % (name, index), M['int_trim'], 0.001)
-        pulls.finish('Interior | kitchen base pulls %d' % index, M['metal'])
+        pulls.finish('Interior | kitchen base pulls %d' % index, M['chrome'])
         upper_pair('kitchen 42 inch upper %d' % index, 0.21, y0, y1, upper_base, upper_top, 0.36)
         box('Interior | kitchen backsplash %d' % index,
             (0.207, y0, counter_z), (0.225, y1, upper_base), M['int_tile'])
@@ -1835,7 +1920,7 @@ def build_first_floor_fixtures():
             box('Interior | refrigerator front door', (0.963, a, z + 0.05),
                 (0.992, b, z + 1.84), M['int_steel'], 0.004)
             beam('Interior | refrigerator handle', (1.025, (a + b) / 2, z + 0.90),
-                 (1.025, (a + b) / 2, z + 1.40), 0.024, 0.024, M['metal'])
+                 (1.025, (a + b) / 2, z + 1.40), 0.024, 0.024, M['chrome'])
     # Leave the 30-inch appliance bay open beneath the bridge cabinet.
     cab_bottom, cab_top = z + 1.955, upper_top
     assert counter_z < cab_bottom < cab_top < INTERIOR_CEILING_Z
@@ -1852,17 +1937,16 @@ def build_first_floor_fixtures():
         b = y_left + (y_right - y_left) * (k + 1) / 2 - 0.006
         low, high = cab_bottom + 0.006, cab_top - 0.006
         door = Geometry()
-        door.box((0.571, a, low), (0.584, b, high))
-        for l, r in ((a, a + 0.04), (b - 0.04, b)):
-            door.box((0.584, l, low), (0.599, r, high))
-        for lo, hi in ((low, low + 0.04), (high - 0.04, high)):
-            door.box((0.584, a + 0.04, lo), (0.599, b - 0.04, hi))
+        shaker(door, .588, a, b, low, high)
         door.finish('Interior | appliance bridge cabinet shaker door %d' % (k + 1),
                     M['int_trim'], 0.001)
         pull_y = b - 0.055 if k == 0 else a + 0.055
+        for h in (.09, .19):
+            interior_tube('bridge pull mount', (.599, pull_y, cab_bottom+h),
+                          (.625, pull_y, cab_bottom+h), .005, M['chrome'])
         beam('Interior | appliance bridge cabinet pull',
              (0.625, pull_y, cab_bottom + 0.07),
-             (0.625, pull_y, cab_bottom + 0.21), 0.014, 0.014, M['metal'])
+             (0.625, pull_y, cab_bottom + 0.21), 0.014, 0.014, M['chrome'])
     COL['kitchen_over_range'] = 'Open appliance bay with matching upper cabinet'
 
     # FARMHOUSE SINK REVISION: one white apron-front basin, no divider.
@@ -1883,7 +1967,7 @@ def build_first_floor_fixtures():
     island.box((2.00, 13.25, z), (3.35, 13.30, z + 0.15))
     island.box((3.30, 13.25, z + 0.15), (3.35, 15.77, counter_z - 0.04))
     for a, b in ((13.25, 13.30), (15.72, 15.77)):
-        island.box((2.00, a, z + 0.15), (3.35, b, counter_z - 0.04))
+        island.box((2.00, a, z + 0.15), (3.30, b, counter_z - 0.04))
     island.finish('Interior | island hollow cabinet carcass', M['int_trim'])
     fronts, pulls = Geometry(), Geometry()
     for a, b in ((sink0, sink_y), (sink_y, sink1), (sink1, trash0)):
@@ -1891,7 +1975,7 @@ def build_first_floor_fixtures():
         shaker(fronts, 1.98, a + 0.004, b - 0.004, z + 0.11, top, -1)
         horizontal_pull(pulls, 1.969, (a + b) / 2, top - 0.085, -1)
     fronts.finish('Interior | island sink and B18 doors', M['int_trim'])
-    pulls.finish('Interior | island cabinet pulls', M['metal'])
+    pulls.finish('Interior | island cabinet pulls', M['chrome'])
     # Single moving assembly. The house-wide X mirror also reverses travel.
     box('Interior | island bin divider', (2.0, trash0 - 0.01, z + 0.15),
         (2.64, trash0 + 0.01, counter_z - 0.04), M['int_trim'])
@@ -1909,7 +1993,7 @@ def build_first_floor_fixtures():
     for y in (a, b - 0.013):
         bin_mesh.box((x + 0.063, y, z + 0.205), (x + 0.527, y + 0.013, z + 0.75))
     panel.finish('Interior | island pool-end B18 trash pullout', M['int_trim'])
-    handle.finish('Interior | island trash rails and pull', M['metal'])
+    handle.finish('Interior | island trash rails and pull', M['chrome'])
     bin_mesh.finish('Interior | island trash bin', M['int_dark'])
     # Counter notch exposes the apron on the working side of the island.
     for i, (a, b, c, d) in enumerate(subtract_rect((1.95, 13.20, 3.58, 15.82), sink_rect)):
@@ -1965,7 +2049,7 @@ def build_first_floor_fixtures():
     vt = z + 0.85
     box('Interior | powder vanity plinth', (va + 0.045, vb, z), (vc - 0.045, vd - 0.04, z + 0.10), M['int_dark'])
     # Cabinet front and side walls leave the basin volume empty.
-    for a, b, c, d in ((va, vb, va + 0.03, vd), (vc - 0.03, vb, vc, vd),
+    for a, b, c, d in ((va, vb, va + 0.03, vd - 0.03), (vc - 0.03, vb, vc, vd - 0.03),
                         (va, vd - 0.03, vc, vd)):
         box('Interior | powder vanity cabinet', (a, b, z + 0.10), (c, d, vt - 0.04), M['int_trim'])
     sink = (cx - 0.22, vb + 0.10, cx + 0.22, vd - 0.075)
@@ -1973,10 +2057,10 @@ def build_first_floor_fixtures():
                         (sink[0], vb, sink[2], sink[1]), (sink[0], sink[3], sink[2], vd)):
         box('Interior | powder vanity stone rim', (a, b, vt - 0.035), (c, d, vt), M['int_counter'])
     interior_basin('powder washbasin', sink, vt, 0.15, M['int_ceramic'])
-    interior_tube('powder faucet upright', (cx, vb + 0.045, vt),
-                  (cx, vb + 0.045, vt + 0.17), 0.018, M['int_steel'])
-    interior_tube('powder faucet spout', (cx, vb + 0.045, vt + 0.17),
-                  (cx, vb + 0.17, vt + 0.17), 0.018, M['int_steel'])
+    powder = Facade('Interior | powder vanity', (va,vb), (1,0), (0,1), vc-va)
+    bath_faucet(powder, cx-va, .05, vt)
+    for k in range(2):
+        vanity_front(powder, k*(vc-va)/2, (k+1)*(vc-va)/2, vd-vb+.029, z+.106, vt-.043)
     # Metallic mirror approximation remains a lit surface, not an emissive panel.
     box('Interior | powder mirror frame', (va, FRONT + 0.212, z + 1.03),
         (vc, FRONT + 0.235, z + 1.95), M['int_trim'])
@@ -2005,7 +2089,7 @@ def upper_partition(name, a, b, doors=()):
     delta = Vector((b[0] - a[0], b[1] - a[1], 0))
     tangent = delta.normalized()
     normal = Vector((-tangent.y, tangent.x, 0))
-    half, height = INTERIOR_WALL_T / 2, 2.13
+    half, height = INTERIOR_WALL_T / 2, DOOR_OPENING
     # No upstairs partition may bridge the stair opening, even above a door.
     bounds = (min(a[0], b[0]) - abs(normal.x) * half,
               min(a[1], b[1]) - abs(normal.y) * half,
@@ -2037,7 +2121,7 @@ def upper_partition(name, a, b, doors=()):
                     left = start + width - 0.018 - leaf_width
                 depth = -0.038 + k * 0.045
                 leaf = f.part('bypass leaf %d-%d' % (index, k), left, left + leaf_width,
-                              depth, depth + 0.03, SECOND_FLOOR_Z + 0.012,
+                              depth, depth + 0.03, SECOND_FLOOR_Z + 0.015,
                               SECOND_FLOOR_Z + height - 0.025, M['int_trim'], 0.002)
                 leaf['slid_open'] = SECOND_FLOOR_OPEN_DOORS
                 f.part('bypass pull %d-%d' % (index, k), left + leaf_width - 0.075,
@@ -2106,9 +2190,7 @@ def upper_vanity(name, origin, tangent, length, sinks=1):
     # Cabinet doors enclose the front without filling the sink volume.
     for k in range(sinks * 2):
         a, b = k * length / (sinks * 2), (k + 1) * length / (sinks * 2)
-        f.solid(g, a + 0.006, b - 0.006, 0.525, 0.55, z + 0.12, z + 0.81)
-        beam(f.name + ' pull', f.p((a + b) / 2 - 0.05, 0.575, z + 0.72),
-             f.p((a + b) / 2 + 0.05, 0.575, z + 0.72), 0.014, 0.014, M['metal'])
+        vanity_front(f, a, b, .579, z+.105, z+.815)
     g.finish(f.name + ' hollow cabinet and doors', M['int_trim'])
     holes = [(length * (k + 0.5) / sinks - 0.22, 0.14,
               length * (k + 0.5) / sinks + 0.22, 0.47) for k in range(sinks)]
@@ -2122,10 +2204,7 @@ def upper_vanity(name, origin, tangent, length, sinks=1):
     for k, hole in enumerate(holes):
         upper_basin(name + ' sink %d' % (k + 1), f, hole, z + 0.86, 0.17, M['int_ceramic'])
         center = (hole[0] + hole[2]) / 2
-        interior_tube('Upper | ' + name + ' faucet', f.p(center, 0.085, z + 0.86),
-                      f.p(center, 0.085, z + 1.04), 0.016, M['int_steel'])
-        interior_tube('Upper | ' + name + ' spout', f.p(center, 0.085, z + 1.04),
-                      f.p(center, 0.24, z + 1.04), 0.016, M['int_steel'])
+        bath_faucet(f, center, .085, z+.86)
     f.part('mirror frame', 0.03, length - 0.03, -0.01, 0.015,
            z + 1.08, z + 2.10, M['int_trim'])
     f.part('mirror - metallic approximation', 0.055, length - 0.055, 0.016, 0.021,
@@ -2245,6 +2324,30 @@ def build_master_shower_tile_floor(name, rect, floor_z):
     COL['master_shower_floor'] = '2 x 2 inch modeled tiles with recessed grout; no insert pan'
 
 
+def tile_wall(name, origin, along, inward, length, base, inches, mask=None):
+    # Local depth zero is the glazed face. Backing spans to the existing wall.
+    f = Facade(name, origin, along, inward, length)
+    joint, width, height = .0025, 6*INCH, inches*INCH
+    top = SECOND_CEILING_Z
+    def pieces(rect):
+        return subtract_rect(rect, mask) if mask else [rect]
+    bed, tiles = Geometry(), Geometry()
+    for a, low, b, high in pieces((0,base,length,top)):
+        # Butt the setting bed against tile backs. Keep the exposed end
+        # slightly proud of the partition to avoid coplanar end faces.
+        start = -.001 if a == 0 and along == (0,1) else a
+        f.solid(bed,start,b,-.036,-.007,low,high)
+    for row in range(math.ceil((top-base)/(height+joint))):
+        low = base+row*(height+joint)
+        x = -(row%2)*(width+joint)/2
+        while x < length:
+            for a, l, b, h in pieces((max(0,x),low,min(length,x+width),min(top,low+height))):
+                f.solid(tiles,a,b,-.007,0,l,h)
+            x += width+joint
+    bed.finish(name+' light gray grout', M['tile_joint'])
+    tiles.finish(name+' %dx6 white running bond' % inches, M['tile_white'], .00055)
+
+
 def build_second_floor_fixtures():
     z = SECOND_FLOOR_Z
     # masterbath.png upgrade: double vanity on the wall shared with HVAC.
@@ -2273,8 +2376,10 @@ def build_second_floor_fixtures():
         f.solid(g, a, c, b, d, z, z + 0.52)
     g.finish(f.name + ' apron and rim', M['int_ceramic'], 0.012)
     upper_basin('bath 2 tub', f, (0.09, 0.09, 1.46, 0.66), z + 0.52, 0.39, M['int_ceramic'])
-    f.part('tiled front-wall surround', 0, 1.55, -0.022, -0.005,
-           z + 0.52, z + 2.10, M['int_tile'])
+    tile_wall('Guest tub back', (tub_x, FRONT+.24), (1,0), (0,1), 1.55, z+.52, 6)
+    for side in (0,1):
+        tile_wall('Guest tub end', (tub_x+side*1.55, FRONT+.24), (0,1),
+                  (1-2*side,0), .75, z+.52, 6)
     interior_tube('Upper | bath 2 tub spout', f.p(1.54, 0.38, z + 0.72),
                   f.p(1.36, 0.38, z + 0.72), 0.018, M['int_steel'])
     interior_tube('Upper | bath 2 shower riser', f.p(1.54, 0.38, z + 1.03),
@@ -2290,18 +2395,17 @@ def build_second_floor_fixtures():
     build_master_shower_tile_floor(f.name, (sx0, sy0, sx1, sy1), z)
     box(f.name + ' front curb', (sx0, sy0 - 0.035, z),
         (sx1, sy0 + 0.035, z + 0.09), M['int_counter'])
-    for a, b in ((sx0 - 0.02, sx0), (sx1, sx1 + 0.014)):
-        box(f.name + ' side tile', (a, sy0, z + 0.08),
-            (b, sy1, z + 2.12), M['int_tile'])
-    # Cut the rear tile around the window AND its interior casing/sill.
-    # The exterior wall builder already cuts shell, siding and drywall.
-    window_mask = (UP_MASTER_SHOWER_WINDOW_X - 0.91 / 2 - 0.075,
-                   UP_MASTER_BATH_WINDOW_Z - 0.05,
-                   UP_MASTER_SHOWER_WINDOW_X + 0.91 / 2 + 0.075,
-                   UP_MASTER_BATH_WINDOW_Z + UP_MASTER_BATH_WINDOW_H + 0.075)
-    for a, low, b, high in subtract_rect((sx0, z + 0.08, sx1, z + 2.12), window_mask):
-        box(f.name + ' rear tile around window', (a, BACK - 0.229, low),
-            (b, BACK - 0.207, high), M['int_tile'])
+    for x, sign in ((sx0,1), (sx1,-1)):
+        tile_wall('Master shower end', (x,sy0), (0,1), (sign,0), sy1-sy0, z+.075, 3)
+    # Extend the window returns to the new tile face.
+    center = UP_MASTER_SHOWER_WINDOW_X-sx0
+    sill = UP_MASTER_BATH_WINDOW_Z
+    head = sill+UP_MASTER_BATH_WINDOW_H
+    mask = (center-.52, sill-.035, center+.52, head+.065)
+    tile_wall('Master shower back', (sx0,sy1), (1,0), (0,-1), sx1-sx0, z+.075, 3, mask)
+    for a,b in ((center-.52,center-.455),(center+.455,center+.52)):
+        f.part('window return', a,b,sy1-sy0-.003,sy1-sy0+.02,sill,head+.065,M['int_trim'])
+    f.part('window head',center-.455,center+.455,sy1-sy0-.003,sy1-sy0+.02,head,head+.065,M['int_trim'])
     # User revision: no shower bench; retain the unobstructed tiled floor.
     door_width = 0.78
     hinge_x = sx0 + door_width
@@ -2570,6 +2674,7 @@ def fixture_light(name, position, watts, shape='DISK', length=None):
     obj[TAG] = True
     obj.location = (W - x if RIGHT_HAND_GARAGE else x, y, z)
     COL.objects.link(obj)
+    return data
 
 
 def glowing_material(name, rgb, strength):
@@ -2615,6 +2720,17 @@ def build_lighting():
 
     if BUILD_FIRST_FLOOR and BUILD_FIRST_FLOOR_CEILINGS:
         z = INTERIOR_CEILING_Z
+        # garage_leds.png: page vertical runs across the garage (local X).
+        length = 48*INCH
+        lens = glowing_material('Garage LED diffuser', (.98,.98,.97), 3 if GARAGE_LED_WATTS>0 else 0)
+        for i, (x,y,h) in enumerate(((GARAGE_W/2,4.20,GARAGE_EAVE-.015), (1.93,8.56,z)), 1):
+            label = 'Garage LED %d' % i
+            box(label+' housing', (x-length/2,y-.05,h-.032), (x+length/2,y+.05,h), M['int_trim'], .004)
+            box(label+' lens', (x-length/2,y-.042,h-.055), (x+length/2,y+.042,h-.032), lens, .007)
+            light = fixture_light(label, (x,y,h-.058), GARAGE_LED_WATTS, 'RECTANGLE')
+            if light:
+                light.size, light.size_y = length, .084
+                light.color = (1,.89,.76)
         great = (W - LINING - 98.5 * INCH, BACK - LINING - 83.5 * INCH)
         den = ((GARAGE_EXTENSION_X + HALF_WALL + FOYER_X - DEN_SIDE_T / 2) / 2,
                (FRONT + LINING + DEN_REAR_Y - HALF_WALL) / 2)
