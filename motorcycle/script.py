@@ -110,8 +110,19 @@ for a,c,r,t,m in [((552,169,793),(480,169,764),20,52,H),((525,169,790),(222,169,
 panel([(310,589),(504,716),(553,781),(533,812),(463,788),(330,654)],246,18,H,8,18)
 for x,z in [(367,633),(493,779),(520,745)]:bolt(x,264,z)
 group='Tank and tail'
-loft([(711,68,392,418),(731,111,331,476),(849,157,251,494),(892,161,253,494),(1012,152,274,461),(1072,108,307,418),(1098,69,379,410)],W)
-disc(900,0,280,19,62,D); rod((895,0,258),(895,0,253),37,A,2)
+# One continuous crown, shoulder and skirt. Bottom lip tucks behind blue trim.
+stations=[(710,69,395,402,417),(728,89,344,375,451),(760,108,317,349,481),(798,131,288,333,486),(852,148,255,319,461),(885,153,254,311,455),(934,155,256,324,448),(1005,150,269,345,437),(1052,143,302,362,431),(1084,136,351,374,426),(1127,107,377,398,450),(1172,65,448,455,470)]
+v=[]; f=[]
+for i,(x,w,t,h,bottom) in enumerate(stations):
+ half=[(0,t),(.32*w,t),(.63*w,t+(h-t)*.24),(.93*w,h-5),(w,h),(w,h+4),(.96*w,bottom-12),(.93*w,bottom-3),(.84*w,bottom),(0,bottom)]
+ section=half+[(-y,z) for y,z in half[-2:0:-1]]; n=len(section)
+ v.extend((x,y,z) for y,z in section)
+ if i:
+  for j in range(n):
+   k=i*n+j; l=i*n+(j+1)%n; f.append((k-n,l-n,l,k))
+f.extend([tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))])
+tank=mesh(v,f,W,0,True); tank.name='Tank | continuous pearl shell'; sub=tank.modifiers.new('Shoulder smoothing','SUBSURF'); sub.levels=2; sub.render_levels=2
+rod((895,0,264),(895,0,252),37,A,2)
 loft([(222,26,334,340),(299,91,327,390),(441,112,363,490),(565,92,423,489),(757,73,428,478)],K)
 loft([(247,59,322,339),(264,94,309,345),(395,116,316,369),(469,106,326,396),(488,103,386,465),(577,97,411,483),(681,77,423,472),(714,82,391,477),(786,89,437,465)],L,.48)
 panel([(302,368),(110,401),(67,414),(76,438),(121,440),(100,483),(56,542),(72,542),(118,479),(134,434),(286,394)],36,72,K,3); panel([(68,414),(112,404),(119,435),(76,433)],40,80,F)
@@ -119,7 +130,7 @@ for s in (-1,1):
  panel([(236,339),(412,372),(536,481),(471,483),(330,375)],s*110,42,W,5,10)
  line([(225,s*82,338),(306,s*116,362),(374,s*113,433)],6,K)
  panel([(679,493,-65),(720,476,-59),(798,478,-19),(852,452),(1084,416),(1190,474,-64),(981,531),(853,507),(794,548,-28)],s*159,55,B,5,18)
- panel([(714,397,-64),(745,342,-46),(888,308),(1126,377,-46),(1178,463,-76),(1081,417),(857,452),(798,477,-21),(753,476,-50),(784,441,-45)],s*156,36,W,6,10)
+ # White shoulders are integral to the tank shell.
  panel([(812,523),(852,506),(981,528),(1066,661),(1012,660),(964,586)],s*153,40,K,6,8)
  panel([(976,539),(1197,484,-45),(1275,515,-67),(1126,611,-15),(1082,691,-29),(1032,670,-21)],s*172,32,W,5,19)
  panel([(1026,539),(1058,530),(1147,550),(1130,565),(1094,568),(1134,602),(1116,601),(1041,559),(1094,550)],s*194,3,B,1)
@@ -155,13 +166,45 @@ for s in (-1,1):
  line([(1139,0,281),(1115,s*67,244),(1068,s*144,226),(1034,s*285,242)],9,H)
  rod((1072,s*151,225),(1044,s*286,243),17,T,3); disc(1044,s*289,243,13,15,K)
  line([(1105,s*164,230),(1105,s*182,155),(1080,s*219,119),(1047,s*264,104)],5,K)
- panel([(1026,116),(1027,67),(1043,44),(1069,55),(1104,116),(1099,142)],s*290,53,K,10,12)
- rod((1023,s*264,90),(1029,s*264,90),30,F,2)
+ rod((1047,s*264,104),(1040,s*289,100),10,K,2,15)
+ for x,m,k in [(1040,K,1),(1023,F,.88)]:
+  op.mesh.primitive_uv_sphere_add(segments=48,ring_count=24,location=P((x,s*311,82))); o=b.context.object; o.scale=(S*(23 if m==K else 9),S*65*k,S*31*k); o.rotation_euler.x=-s*.42; finish(o,m)
+  for poly in o.data.polygons:poly.use_smooth=True
  line([(1085,s*138,233),(1119,s*192,244),(1091,s*300,274)],4,A)
  for j in range(3):line([(1070+j*9,s*144,245),(1165,s*87,274+j*7),(1132,s*67,386)],3,K)
 label('310',1251,120,393,26,W,.48)
-for a,c,r,m in [((1280,0,395),(1305,0,382),66,D),((1304,0,382),(1315,0,377),58,H),((1315,0,377),(1321,0,374),51,F)]:rod(a,c,r,m,3,n=8)
-for z in (356,389):rod((1334-(389-z)*.5,-41,z),(1334-(389-z)*.5,41,z),5,W)
+# End-view profiles: lateral coordinate, height in the side photograph
+import bmesh
+def face(x,p,depth,m,e=2,slope=0):
+ n=len(p); v=[(x+slope*(z-p[0][1])+d,y,z) for d in (0,depth) for y,z in p]
+ f=[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]
+ o=mesh(v,f,m,e); bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free()
+def paired(p):return [(-y,z) for y,z in reversed(p)]+p
+shield=paired([(15,345),(74,327),(90,339),(79,384),(29,441),(13,447)])
+for k,d,m in [(1,0,K),(.90,5,H),(.84,9,D),(.76,12,F)]:
+ p=[(y*k,385+(z-385)*k) for y,z in shield]; face(1319+.47*(p[0][1]-385)+d,p,-34,m,3,.47)
+face(1300,paired([(13,331),(71,309),(80,315),(16,351)]),-36,K,3,.47)
+for s in (-1,1):
+ line([(1337+.47*(z-385),s*y,z) for y,z in [(63,353),(54,375),(28,383),(0,384)]],3,W)
+ for i in range(5):
+  y=s*(10+i*9); rod((1321,y,355),(1329,y,371),2,H)
+face(1342,paired([(35,399),(16,420)]),-12,H,2,.47)
+group='Rear lighting and carrier'
+face(64,paired([(65,400),(71,410),(53,444)]),50,K,4,.24)
+face(59,paired([(60,404),(64,411),(49,438)]),12,F,3,.24)
+face(56,paired([(49,411),(39,429)]),6,R,2,.24)
+for i in range(-4,5):rod((55,10*i,419),(52,10*i,419),3,W)
+face(79,[(-29,445),(29,445),(29,464),(-29,464)],24,K)
+face(76,[(-23,448),(23,448),(23,460),(-23,460)],5,R)
+rod((90,-83,482),(90,83,482),7,K)
+for s in (-1,1):
+ line([(90,s*42,483),(64,s*12,536),(64,0,540)],6,K)
+ panel([(77,470),(93,470),(78,521),(62,521)],s*85,8,R,2)
+ line([(265,s*36,379),(247,s*84,390),(241,s*135,392)],7,K)
+ for x,z,y,d in [(230,391,130,1),(1212,313,149,-1)]:
+  p=[(s*(y+a),z+h) for a,h in [(-11,-6),(22,-13),(49,-6),(51,5),(25,12),(-11,7)]]
+  face(x,p,d*24,K,4); face(x-d*3,[(s*(y+19)+(u-s*(y+19))*.86,z+(v-z)*.72) for u,v in p],d*5,F)
+rod((182,169,600),(175,169,597),24,A,2); rod((175,169,597),(173,169,596),18,J,1)
 rod((1220,0,260),(1196,0,242),46,K,4,n=8)
 group='Studio'
 sc.world=b.data.worlds.new('Soft white'); sc.world.use_nodes=True; bg=sc.world.node_tree.nodes.get('Background'); bg.inputs[0].default_value=(.72,.72,.72,1); bg.inputs[1].default_value=.65
@@ -169,7 +212,7 @@ op.mesh.primitive_plane_add(size=200,location=(0,0,-.002)); finish(b.context.obj
 def aim(o):o.rotation_euler=(Vector((0,0,.63))-o.location).to_track_quat('-Z','Y').to_euler()
 for loc,power,size in [((1,-3,4),320,3),((-3,-1,2),180,2),((0,3,4),450,3)]:
  op.object.light_add(type='AREA',location=loc); o=b.context.object; o.data.energy=power; o.data.shape='DISK'; o.data.size=size; aim(o)
-for name,loc in [('Three quarter',(3.7,-3.4,1.77)),('Reference profile',(0,-5,.63))]:
+for name,loc in [('Front',(5,0,.75)),('Rear',(-5,0,.78)),('Rear three quarter',(-3.7,-3.4,1.77)),('Three quarter',(3.7,-3.4,1.77)),('Reference profile',(0,-5,.63))]:
  op.object.camera_add(location=loc); o=b.context.object; o.name=name; aim(o); o.data.type='ORTHO'; o.data.ortho_scale=2.17; sc.camera=o
 sc.render.resolution_x=1620; sc.render.resolution_y=1080; sc.render.resolution_percentage=100; sc.render.engine='CYCLES'; sc.cycles.samples=48; sc.cycles.use_denoising=True
 op.object.select_all(action='DESELECT')
