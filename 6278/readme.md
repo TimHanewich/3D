@@ -21,4 +21,3 @@
 - Pics: https://imgur.com/a/SOYGuSW
 
 ## To Change:
-- Improve greenery behind home
