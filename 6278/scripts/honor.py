@@ -915,10 +915,10 @@ def entry_door(f, op):
     jamb.finish('Front entrance jamb', trim)
     f.part('door threshold', a-.02, b+.02, -.22, .17, z-.015, INTERIOR_FLOOR_Z, M['concrete'])
 
-    # door1.jpeg: hinge on the right as viewed from the foyer after mirroring.
+    # Hinge at the stair-side jamb; the latch follows the free edge.
     opened = BUILD_FIRST_FLOOR and FIRST_FLOOR_OPEN_DOORS
-    hinge = f.p(a+.048 if opened else a+.028, -.205 if opened else -.179, z+.025)
-    along, outward = (-f.n, f.u) if opened else (f.u, f.n)
+    hinge = f.p(b-.048 if opened else b-.028, -.205 if opened else -.179, z+.025)
+    along, outward = (-f.n, -f.u) if opened else (-f.u, f.n)
     w, h = op['w']-.056, DOOR_HEIGHT
     leaf = Facade('SkyDiving entry', hinge, along, outward, w)
     base = hinge.z
