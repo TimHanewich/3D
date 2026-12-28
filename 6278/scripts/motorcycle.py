@@ -1,11 +1,10 @@
-# BMW G 310 R | Run after honor.py in the same Blender scene.
+# BMW G 310 R | Standalone script; parked in Honor's default right-hand garage coordinates.
 import bpy, math
 from math import sin,cos,pi,tau
 from mathutils import Vector
 b=bpy; op=b.ops; house=b.context.scene
-honor=house.collection.children.get('HONOR_FH1')
-if honor is None or not honor.get('honor_fh1_generated'):
- raise RuntimeError('Run honor.py in this scene before running motorcycle.py.')
+# Coordinates in meters, matching the default Honor rear garage bay.
+GARAGE_CENTER=(8.1278,8.2421,.184)
 sc=b.data.scenes.new('310 R | Build'); b.context.window.scene=sc
 S=.00132
 P=lambda p:Vector(((p[0]-810)*S,-p[1]*S,(1004-p[2])*S))
@@ -467,16 +466,8 @@ parts=[part for part in sc.objects if part.type in {'MESH','CURVE','FONT'} and p
 points=[part.matrix_world@Vector(c) for part in parts for c in part.bound_box]
 x0=min(p.x for p in points); x1=max(p.x for p in points)
 scale=2.005/(x1-x0)  # BMW G 310 R overall length in meters; uniform scale.
-right=honor.get('garage_side_from_street')=='right'
-# Rear garage bay, centered laterally, with front wheel toward the garage door.
-# With no interior, use the projecting garage and its exposed foundation.
-rear_floor=next((part for part in honor.objects if part.name.startswith('Interior | garage rear extension floor finish')),None)
-if rear_floor is None:
- rear_floor=next(part for part in honor.objects if part.name.startswith('Projecting garage foundation'))
-floor_points=[rear_floor.matrix_world@Vector(c) for c in rear_floor.bound_box]
-center=Vector(((min(p.x for p in floor_points)+max(p.x for p in floor_points))/2,
-               (min(p.y for p in floor_points)+max(p.y for p in floor_points))/2,
-               max(p.z for p in floor_points)))
+# Front wheel points toward the garage door (-Y).
+center=Vector(GARAGE_CENTER)
 transform=(Matrix.Translation(center) @ Matrix.Rotation(-pi/2,4,'Z') @
            Matrix.Scale(scale,4) @ Matrix.Translation((-(x0+x1)/2,0,-min(p.z for p in points))))
 for part in parts:
