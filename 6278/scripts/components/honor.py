@@ -2646,7 +2646,9 @@ def build_second_floor():
     bx, sx = UP_BED_X, UP_SUITE_X
     # Each partition is emitted once; shared room boundaries are not doubled.
     walls = [
-        ('bedroom 2 east', (bx, front), (bx, UP_BED2_REAR), ()),
+        # T junction: stop at the near face of the continuous hall wall.
+        # A centerline endpoint would trigger two redundant L-corner fills.
+        ('bedroom 2 east', (bx, front), (bx, UP_BED2_REAR - HALF_WALL), ()),
         ('bath 2 east', (UP_BATH2_X, front), (UP_BATH2_X, UP_BED2_REAR), ()),
         ('bath 2 hall entry', (bx, UP_BED2_REAR), (UP_BATH2_X, UP_BED2_REAR),
          ((0.18, 0.82, 'swing', False, -1),)),
