@@ -721,13 +721,15 @@ for side, x0, x1, y0 in (('left', -3, 0, 0.8), ('right', 33, 36, 8.8)):
 
 # ---------------------- raised blue waterfall feature -------------------------
 for index, (a, b, height) in enumerate(FEATURES):
+    # The waterfall cutout omits the deck bed; continue its footing below grade.
+    box('waterfall footing %d' % index, (a, 27, -1.0), (b, 30, -0.18),
+        M['concrete'], 'Waterfall feature')
     box('raised feature tier %d' % (index + 1), (a, 27, -0.18), (b, 30, height - 0.13),
-        M['grout'], 'Waterfall feature')
-    # Front, ends and outside face are ceramic faced. Caps overhang slightly.
+        M['concrete'], 'Waterfall feature')
+    # Expose concrete at the rear; tile only the pool face and returns.
     tile_strip('feature front ceramic %d' % index, (b, 27), (a, 27),
                -0.17, height - 0.13, 'Waterfall feature')
-    tile_strip('feature rear ceramic %d' % index, (a, 30), (b, 30),
-               -0.17, height - 0.13, 'Waterfall feature')
+
     tile_strip('feature left ceramic %d' % index, (a, 27), (a, 30),
                -0.17, height - 0.13, 'Waterfall feature')
     tile_strip('feature right ceramic %d' % index, (b, 30), (b, 27),
