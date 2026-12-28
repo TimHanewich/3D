@@ -11,6 +11,7 @@ if globals().get('__file__'):
 
 folder = folder / 'components'
 scripts = [p for p in folder.glob('*.py') if p.is_file()]
+scripts.sort(key=lambda p: p.stem == 'animate')  # Tour needs the listing cameras.
 for i, path in enumerate(scripts, 1):
     print(f'[Honor {i}/{len(scripts)}] {path.name}', flush=True)
     runpy.run_path(str(path), run_name='__main__')
