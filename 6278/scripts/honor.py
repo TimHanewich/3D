@@ -922,7 +922,10 @@ def entry_door(f, op):
         f.solid(jamb, l, r, -.205, -.015, z, t-.025)
     f.solid(jamb, a, b, -.205, -.015, t-.025, t)
     jamb.finish('Front entrance jamb', trim)
-    f.part('door threshold', a-.02, b+.02, -.22, .17, z-.015, INTERIOR_FLOOR_Z, M['concrete'])
+    # Oak starts at the inside edge of the sill. A low bevel clears the
+    # swinging leaf and keeps the sill distinct from the finished floor.
+    f.part('door threshold', a, b, -LINING, .17, z, INTERIOR_FLOOR_Z+.003,
+           M['concrete'], .002)
 
     # Hinge at the stair-side jamb; the latch follows the free edge.
     opened = BUILD_FIRST_FLOOR and FIRST_FLOOR_OPEN_DOORS
@@ -1085,7 +1088,7 @@ box('Recessed entry porch slab', (GARAGE_W, PORCH_FRONT, 0.025), (W, FRONT, FF),
 entry_center_x = (FOYER_X + STAIR_X0) / 2 if BUILD_FIRST_FLOOR else GARAGE_W + 2.53
 step_center_x = entry_center_x if BUILD_FIRST_FLOOR else 8.585
 box('Entry threshold step', (step_center_x - 0.575, PORCH_FRONT - 0.30, 0.015),
-    (step_center_x + 0.575, PORCH_FRONT, 0.105), M['concrete'])
+    (step_center_x + 0.575, PORCH_FRONT, 0.105), M['concrete'], .003)
 box('Rear lanai slab', (0, BACK, 0.025), (LANAI_W, BACK + LANAI_D, FF), M['concrete'])
 # A shared structural plate and finish layers use exactly the same stair hole.
 # When the second floor is enabled it retains its structural support even if
@@ -1681,8 +1684,9 @@ def build_first_floor():
     den = (GARAGE_EXTENSION_X + half, inside, FOYER_X, DEN_REAR_Y)
     garage = (inset, FRONT, GARAGE_EXTENSION_X + half, MUD_WALL_Y + 0.095)
     den_front = (GARAGE_EXTENSION_X + half, FRONT, GARAGE_W, inside)
+    sill = (entry_center_x-.965/2, FRONT, entry_center_x+.965/2, inside)
     interior_floor('kitchen cafe great room foyer powder and service rooms',
-                   (inset, FRONT, W - inset, BACK - inset), wood=True, holes=(den, garage, den_front))
+                   (inset, FRONT, W - inset, BACK - inset), wood=True, holes=(den, garage, den_front, sill))
     interior_floor('den', den, wood=True)
     box('Interior | garage rear extension floor finish',
         (inset, FRONT, FF), (GARAGE_EXTENSION_X - half, MUD_WALL_Y - 0.095, FF + 0.004),
@@ -2021,12 +2025,13 @@ def build_first_floor_fixtures():
     box('Interior | island plinth', (2.08, sink0, z), (3.30, 15.72, z + 0.10), M['int_dark'])
     island = Geometry()
     # Leave the dishwasher bay open down to the floor for appliances.py.
-    island.box((2.00, sink0, z + 0.10), (3.35, 15.77, z + 0.15))
-    island.box((2.64, 13.25, z + 0.10), (3.35, sink0, z + 0.15))
-    island.box((2.00, 13.25, z), (3.35, 13.30, z + 0.15))
-    island.box((3.30, 13.25, z + 0.15), (3.35, 15.77, counter_z - 0.04))
+    # Full-height finished back and end returns; keep the working-side
+    # toe recess, bin travel and open dishwasher bay behind the end panel.
+    island.box((3.30, 13.25, z), (3.35, 15.77, counter_z - 0.04))
     for a, b in ((13.25, 13.30), (15.72, 15.77)):
-        island.box((2.00, a, z + 0.15), (3.30, b, counter_z - 0.04))
+        island.box((2.00, a, z), (3.30, b, counter_z - 0.04))
+    island.box((2.00, sink0, z + 0.10), (3.30, 15.72, z + 0.15))
+    island.box((2.64, 13.30, z + 0.10), (3.30, sink0, z + 0.15))
     island.finish('Interior | island hollow cabinet carcass', M['int_trim'])
     fronts, pulls = Geometry(), Geometry()
     for a, b in ((sink0, sink_y), (sink_y, sink1), (sink1, trash0)):
@@ -2406,6 +2411,60 @@ def tile_wall(name, origin, along, inward, length, base, inches, mask=None, top=
     tiles.finish(name+' %dx6 white running bond' % inches, M['tile_white'], .00055)
 
 
+def shower_head(name, mount):
+    """Shared chrome shower, projecting from the high-X end toward the basin."""
+    g = Geometry()
+    wall = Vector(mount)
+    inward, up = Vector((-1,0,0)), Vector((0,0,1))
+    across = Vector((0,1,0))
+    axis = (inward-up).normalized()
+    radial = across.cross(axis)
+
+    def turn(origin, direction, profile, index=0, sides=32):
+        # Axial distance/radius profile; share ring vertices for smooth revolutions.
+        v = across.cross(direction)
+        start = len(g.vertices)
+        for i, (d,r) in enumerate(profile):
+            k = len(g.vertices)
+            for j in range(sides):
+                a = math.tau*j/sides
+                g.vertices.append(tuple(origin+direction*d+r*(math.cos(a)*across+math.sin(a)*v)))
+                if i:
+                    a, b = k+j, k+(j+1)%sides
+                    g.faces.append((a-sides,b-sides,b,a))
+                    g.indices.append(index)
+        for k in (start,k):
+            g.faces.append(tuple(range(k,k+sides)))
+            g.indices.append(index)
+
+    turn(wall,inward,[(-.002,.038),(.005,.038),(.009,.035),(.012,.019),(.016,.016)])
+    turn(wall,inward,[(.012,.011),(.143,.011)])
+    elbow = wall+inward*.139
+    turn(elbow,axis,[(-.008,.009),(0,.011),(.047,.011),(.049,.016),(.069,.016),
+                     (.072,.010),(.078,.014),(.086,.015),(.095,.013)])
+    turn(elbow,axis,[(.089,.015),(.096,.021),(.112,.030),(.135,.057),(.141,.064),
+                     (.144,.065),(.154,.065),(.157,.063),(.157,.059),(.152,.058)],sides=48)
+    turn(elbow,axis,[(.151,.0585),(.155,.0585)],1,48)
+    for radius,count in ((0,1),(.014,8),(.029,14),(.043,20),(.053,24)):
+        for j in range(count):
+            a = math.tau*j/count
+            center = elbow+radius*(across*math.cos(a)+radial*math.sin(a))
+            turn(center,axis,[(.155,.0026),(.158,.0021)],2,8)
+            turn(center,axis,[(.158,.00095),(.1582,.00095)],1,8)
+    obj = g.finish('Upper | '+name+' shower head', [M['chrome'], M['int_dark'], M['int_steel']])
+    for face in obj.data.polygons:
+        face.use_smooth = face.material_index==0 and len(face.vertices)==4
+
+
+def shower_control(name, mount, sign):
+    p = Vector(mount)
+    def at(d):
+        return p+Vector((sign*d,0,0))
+    interior_tube(name+' valve plate', at(-.002), at(.008), .069, M['chrome'], 40)
+    interior_tube(name+' valve hub', at(.008), at(.054), .024, M['chrome'], 32)
+    beam(name+' control lever', at(.048), at(.062)+Vector((0,0,-.088)), .017,.021,M['chrome'])
+
+
 def build_second_floor_fixtures():
     z = SECOND_FLOOR_Z
     # masterbath.png upgrade: double vanity on the wall shared with HVAC.
@@ -2438,12 +2497,10 @@ def build_second_floor_fixtures():
     for side in (0,1):
         tile_wall('Guest tub end', (tub_x+side*1.55, FRONT+.24), (0,1),
                   (1-2*side,0), .75, z+.52, 6)
-    interior_tube('Upper | bath 2 tub spout', f.p(1.54, 0.38, z + 0.72),
+    interior_tube('Upper | bath 2 tub spout', f.p(1.55, 0.38, z + 0.72),
                   f.p(1.36, 0.38, z + 0.72), 0.018, M['int_steel'])
-    interior_tube('Upper | bath 2 shower riser', f.p(1.54, 0.38, z + 1.03),
-                  f.p(1.54, 0.38, z + 1.97), 0.016, M['int_steel'])
-    interior_tube('Upper | bath 2 shower head', f.p(1.54, 0.38, z + 1.97),
-                  f.p(1.40, 0.38, z + 1.97), 0.055, M['int_steel'])
+    shower_control('Guest shower', f.p(1.55, .38, z+1.03), -1)
+    shower_head('Guest', f.p(1.55, .38, z+1.97))
 
     # Upgrade: wider rear shower, solid sides and a hinged glass front door.
     # Hardware dimensions are inferred; the user confirmed no shower bench.
@@ -2489,12 +2546,10 @@ def build_second_floor_fixtures():
     pull = hinge + along * (door_width - 0.08) + side * 0.025
     beam(f.name + ' door pull', (pull.x, pull.y, z + 0.95),
          (pull.x, pull.y, z + 1.17), 0.016, 0.016, M['int_steel'])
-    # Mixer/head on the WC-side wall, clear of the rear window.
+    # Controls stay on the WC side. The shower sprays from the opposite wall.
     shower_y = (sy0 + sy1) / 2
-    interior_tube('Upper | master shower mixer', (sx0 + 0.005, shower_y, z + 1.10),
-                  (sx0 + 0.035, shower_y, z + 1.10), 0.045, M['int_steel'])
-    interior_tube('Upper | master shower head', (sx0 + 0.005, shower_y, z + 2.0),
-                  (sx0 + 0.22, shower_y, z + 2.0), 0.055, M['int_steel'])
+    shower_control('Master shower', (sx0, shower_y, z+1.10), 1)
+    shower_head('Master', (sx1, shower_y, z+2.0))
 
     for number, sign in ((2, -1), (3, 1)):
         near, far = sorted(UP_CLOSET_SPLIT + sign * d for d in (0.08, 0.35))
@@ -2797,6 +2852,9 @@ def build_lighting():
         ceiling_group('Den', 1, z, four(*den, 30, 30))
         ceiling_group('Cafe', 1, z, four(*cafe, 30, 30))
         foyer = (FOYER_X + DEN_SIDE_T / 2 + 27.5 * INCH)
+        # The last treads are beyond the stairwell opening, beneath the plate.
+        ceiling_group('Stair foot', 1, z, [((STAIR_X0 + STAIR_X1) / 2,
+                                             (STAIR_HOLE[3] + STAIR_Y1) / 2)])
         ceiling_group('Foyer', 1, z, [(foyer, 7.2), (foyer, 9.25)])
         ceiling_group('Mud room and pantry', 1, z, [(0.94, 11.22), (2.79, 11.22)])
         ceiling_group('Kitchen', 1, z, [(x, y) for x in (1.18, 2.25)
