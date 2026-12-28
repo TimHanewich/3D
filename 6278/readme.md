@@ -21,3 +21,6 @@
 - Pics: https://imgur.com/a/SOYGuSW
 
 ## To Change:
+
+## When Rendering
+For life like, you want: `clear, refractive water, subtle ripples, textured stone and tile, and separate daylight and nighttime lighting.`
