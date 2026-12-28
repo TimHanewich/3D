@@ -9,7 +9,8 @@ if globals().get('__file__'):
     if (local / 'all.py').is_file():
         folder = local
 
-scripts = [p for p in folder.glob('*.py') if p.is_file() and p.name.lower() != 'all.py']
+folder = folder / 'components'
+scripts = [p for p in folder.glob('*.py') if p.is_file()]
 for i, path in enumerate(scripts, 1):
     print(f'[Honor {i}/{len(scripts)}] {path.name}', flush=True)
     runpy.run_path(str(path), run_name='__main__')
