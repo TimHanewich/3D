@@ -49,7 +49,7 @@ NEIGHBOR_LOTS_EACH_SIDE = 20
 LOT_WIDTH = 16.0                 # estimated frontage; not a legal boundary
 FRONT_SETBACK = 7.0              # garage face to lot-side road edge
 ROAD_WIDTH = 7.2
-ROAD_RADIUS = 185.0              # larger = straighter; bends away at each end
+ROAD_RADIUS = 480.0              # larger = straighter; bends away at each end
 REAR_LAWN_AFTER_POOL = 9.0        # open lawn before irregular preserve edge
 PRESERVE_DEPTH = 175.0          # minimum rear extent, including pond and far trees
 BUILD_RETENTION_POND = True

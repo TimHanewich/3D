@@ -59,7 +59,7 @@ BUILD_STANDALONE_SETTING = True  # add street/grass when no environment is prese
 # Standalone layout matches honor.py / honor_environment.py defaults.
 DEFAULT_HOUSE_WIDTH = 10.06
 DEFAULT_ROAD_WIDTH = 7.2
-DEFAULT_ROAD_RADIUS = 185.0
+DEFAULT_ROAD_RADIUS = 480.0
 DEFAULT_HONOR_FRONT_SETBACK = 7.0
 DEFAULT_LOT_WIDTH = 16.0
 DEFAULT_ENV_HALF_WIDTH = 81.0
@@ -215,11 +215,21 @@ def x_at_arc(distance):
     return (lo + hi) / 2
 
 
+# Continue the occupied frontage beyond the cropped end. Reuse existing
+# silhouettes; individual lots past the photo edge are inferred. Keep the
+# open construction frontage on Honor's side clear.
+for slot, template in enumerate((-5, -3, -7, -1, -6, -9, 0, -8, -4, -10), start=3):
+    source = next(row for row in HOUSES if row[0] == template)
+    HOUSES.append((slot, 'inferred opposite bend home', *source[2:]))
+
 placements = []
 for spec in HOUSES:
     slot, label, width, depth, stories, body, roof, garage, lanai = spec
     x = x_at_arc(-(slot + ROW_SHIFT_LOTS) * LOT_WIDTH)
     slope = 2 * A * (x - CX) + B
+    if HAS_ROAD:
+        # The extended street straightens beyond the original bend.
+        slope = (road_far(x + 1.0) - road_far(x - 1.0)) / 2.0
     # Local +Y is away from the road, local front faces -Y. Rotation only:
     # no negative scales, so window/roof normals remain consistent.
     angle = math.pi + math.atan(slope)
@@ -503,13 +513,19 @@ def build_driveway(slot, w, garage_w, side, transform):
     left, right = (0.18, garage_w - 0.18) if side == 'left' else (w - garage_w + 0.18, w - 0.18)
     garage = [transform @ Vector((x, -0.055, 0.174)) for x in (left, right)]
     # Garage edge to sampled far road edge, following the rotated home.
-    for i in range(24):
+    # Leave the continuous public sidewalk to the street generator.
+    spans = [(-0.04, 0.24), (0.24, 1.65), (3.0, None)]
+    if not SIDEWALK:
+        spans.insert(2, (1.65, 3.0))
+    for start, stop in spans:
         rows = []
-        for t in (i / 24, (i + 1) / 24):
+        for boundary in (start, stop):
             row = []
             for j, end in enumerate(garage):
+                full = road_far(end.x) - end.y
+                t = 1.0 if boundary is None else boundary / full
                 x = end.x + (-0.28 if j == 0 else 0.28) * (1 - t)
-                y = (road_far(x) + 0.04) * (1 - t) + end.y * t
+                y = end.y if boundary is None else road_far(x) - boundary
                 distance = road_far(x) - y
                 if distance < 0.24:
                     z = ROAD_Z + 0.012 + (GROUND_Z + 0.028 - ROAD_Z - 0.012) * max(0, distance / 0.24)
@@ -517,6 +533,8 @@ def build_driveway(slot, w, garage_w, side, transform):
                     full = max(3.1, road_far(end.x) - end.y)
                     rise = max(0.0, min(1.0, (distance - 3.0) / (full - 3.0)))
                     z = GROUND_Z + 0.028 + rise * (end.z - GROUND_Z - 0.028)
+                if SIDEWALK and boundary in (1.65, 3.0):
+                    z = GROUND_Z + 0.018
                 row.append((x, y, z))
             rows.append(row)
         # Solid apron overlays the curb/sidewalk only at each actual driveway.
