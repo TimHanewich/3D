@@ -411,9 +411,24 @@ for v in [150,152,154,156]+[157+i*.5 for i in range(50)]+list(range(183,293,2))+
     row=[]
     for u in xs:
         w=u*(1-.115*ease((173-v)/23)-.09*ease((v-258)/44))
-        roll=13*ease((abs(u)-58)/12)+16*ease((158-v)/9)+18*ease((v-288)/16)
+        roll=(13-6*ease((180-v)/24))*ease((abs(u)-58)/12)+12*ease((158-v)/9)+18*ease((v-288)/16)
         row.append(face(w,v,-roll))
-    rows.append(row+[(476+.19*(v-150),y,v) for x,y,v in row[::-1]])
+    # Roll the upper return down and in under the apron instead of
+    # carrying the full width of the liner forward to a square corner.
+    blend=ease((211-v)/54)
+    def shoulder(p,t):
+        x,y,z=p
+        edge=(abs(y)/67)**3
+        top=ease((176-z)/23)
+        # Leave the mounting face fixed; turn only the outer lip inward.
+        lip=ease((abs(y)-55)/10)
+        reach=476+.19*(v-150)-blend*(15+5*top+5*edge)
+        taper=blend*(.032*lip+(.32+.06*top)*t*t+.11*edge*ease((159-z)/9))
+        # Fade the face bevel out along the side wall to avoid a ridge.
+        x-=blend*ease((158-z)/9)*ease((abs(y)-49)/10)*9
+        return (x+(reach-x)*t,y*(1-taper),z)
+    rim_row=[shoulder(p,0) for p in row]
+    rows.append(rim_row+[shoulder(row[-1],t) for t in (.22,.48,.75)]+[shoulder(p,1) for p in row[::-1]]+[shoulder(row[0],t) for t in (.75,.48,.22)])
 skin('Inner shield pressing',rows,paint,1)
 # Layers use the same curved skin so the thin reveals stay even at the corners.
 def inset(name,path,cx,cy,a,depth):
