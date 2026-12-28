@@ -2852,9 +2852,6 @@ def build_lighting():
         ceiling_group('Den', 1, z, four(*den, 30, 30))
         ceiling_group('Cafe', 1, z, four(*cafe, 30, 30))
         foyer = (FOYER_X + DEN_SIDE_T / 2 + 27.5 * INCH)
-        # The last treads are beyond the stairwell opening, beneath the plate.
-        ceiling_group('Stair foot', 1, z, [((STAIR_X0 + STAIR_X1) / 2,
-                                             (STAIR_HOLE[3] + STAIR_Y1) / 2)])
         ceiling_group('Foyer', 1, z, [(foyer, 7.2), (foyer, 9.25)])
         ceiling_group('Mud room and pantry', 1, z, [(0.94, 11.22), (2.79, 11.22)])
         ceiling_group('Kitchen', 1, z, [(x, y) for x in (1.18, 2.25)
@@ -2870,7 +2867,10 @@ def build_lighting():
         ceiling_group('Loft', 2, z, four(7.02, 8.57, 42, 36))
         ceiling_group('Upstairs hall', 2, z, [(x, (UP_BED2_REAR + UP_HALL_REAR) / 2)
                                               for x in (3.16, 5.0)])
-        ceiling_group('Stairwell', 2, z, [((STAIR_X0 + STAIR_X1) / 2, 8.05)])
+        # Both lights sit on the high ceiling, inset equally from the opening ends.
+        stair_x = (STAIR_X0 + STAIR_X1) / 2
+        ceiling_group('Stairwell', 2, z, [(stair_x, STAIR_Y0 + 0.50),
+                                          (stair_x, STAIR_HOLE[3] - 0.50)])
         ceiling_group('Master shower', 2, z, [(UP_MASTER_SHOWER_WINDOW_X, 16.39)])
         ceiling_group('Guest tub', 2, z, [((UP_BED_X + UP_BATH2_X) / 2, FRONT + 0.615)])
         ceiling_group('Walk-in closet', 2, z, [(1.04, 15.71)])
