@@ -717,6 +717,119 @@ if BUILD_DRIVEWAY:
 # -------------------------- shared vegetation assets -------------------------
 progress('3/5: creating reusable broadleaf, pine and palm silhouettes.')
 
+def front_garden():
+    # Street photo mirrored with the garage. Distances outward from drive and toward street.
+    rng = random.Random(SEED + 6278)
+    rand = rng.uniform
+    group = 'Front garden'
+    col = bpy.data.collections.new('Environment | ' + group)
+    col[OWNER] = True
+    ROOT.children.link(col)
+    GROUPS[group] = col
+    mats = [material('Garden | '+name, rgb) for name,rgb in [
+        ('bark mulch',(.19,.115,.075)), ('palm bark',(.5,.42,.31)),
+        ('deep leaf',(.095,.235,.075)), ('fern',(.21,.39,.095)),
+        ('spring',(.42,.59,.15)), ('lime',(.66,.74,.26)),
+        ('ixora coral',(.95,.245,.085)), ('trunk rings',(.33,.29,.21))]]
+    mid = (GX0+GX1)/2
+    edge = min(5.25,GX1-GX0-.30)/2
+    for entry in (False, True):
+        sign = (-1 if RIGHT_GARAGE else 1) * (1 if entry else -1)
+        def pos(u,d):
+            return Vector((mid+sign*(edge+u), FRONT-d, GROUND_Z+.029))
+        g = Geo()
+        # Rounded planting islands with a straight cut along the entry paving.
+        back,width,depth = (1.46,3.65,2.1) if entry else (.08,2.12,3.25)
+        for i in range(64):
+            def strip(j):
+                t = j/64
+                d = back+depth*t
+                inset = .055+.45*(d/max(5,FRONT-road_edge(mid)))**2
+                return pos(inset,d),pos(inset+width*(1-t**3)**.48*(1+.035*math.sin(t*9)),d)
+            a,b = strip(i)
+            c,e = strip(i+1)
+            g.paving([tuple(v) for v in ((a,b,e,c) if sign<0 else (a,c,e,b))])
+        g.finish(('Entry' if entry else 'Garage')+' | curved mulch bed',mats,group)
+        g = Geo()
+        up = Vector((0,0,1))
+        def axis(a):
+            return Vector((math.cos(a),math.sin(a),0))
+        def palm(base,height,length,lean):
+            root = base-up*.04
+            for j in range(30):
+                def trunk(t):
+                    return base+up*(height*t)+lean*(2*t-t*t)
+                end = trunk((j+1)/30)
+                r = (.077 if height>2 else .028)*(1.3-j*.014)
+                g.branch(root,end,r,r*.95,1,10)
+                g.branch(end-up*.012,end,r*1.025,r,7,10)
+                root = end
+            for j in range(19):
+                a = j*2.4+rand(-.12,.12)
+                out,side = axis(a),axis(a+math.pi/2)
+                L = length*rand(.83,1.12)
+                slope = j/18
+                last = root
+                for k in range(1,27):
+                    t = k/26
+                    p = root+L*(out*t*(1-.68*slope)+up*((1.24+.86*slope)*t-1.45*t*t))
+                    g.branch(last,p,.009*L,.006*L,3,5)
+                    if k>3:
+                        for s in (-1,1):
+                            tip = p+L*(side*s*.19+out*.075-up*rand(.09,.21))*math.sin(t*2.85)**.65
+                            w = (p-last)*.52
+                            g.face([p-w,p+w,tip],rng.choice((2,3,3,4)))
+                    last = p
+        def bush(u,d,r,h,flower=False):
+            base = pos(u,d)
+            core = [base+Vector((x*r*.74,y*r*.74,h*(.46+.4*z))) for x,y,z in ICO_V]
+            for face in ICO_F:
+                g.face([core[i] for i in face],2)
+            for j in range(1250):
+                a = rand(0,math.tau)
+                v = rand(-.72,1)
+                p = base+axis(a)*r*math.sqrt(1-v*v)*rand(.77,1)+up*h*(.5+.47*v)
+                w = axis(a+1.57)*.028
+                tip = axis(a)*.072+up*rand(.025,.09)
+                g.face([p,p+tip*.46+w,p+tip,p+tip*.46-w],rng.choice((2,3,4) if v>.3 else (2,2,3)))
+                if flower and j%24==0 and v>0:
+                    g.blob(p+tip,(.035,.035,.026),rng,6)
+        def tuft(u,d,size):
+            for j in range(130):
+                a = rand(0,math.tau)
+                out = axis(a)
+                w = axis(a+1.57)*.009
+                p = pos(u,d)+out*rand(0,.075)
+                reach = rand(.18,1)
+                q = p+size*(up*.64+out*.31*reach)
+                tip = p+size*(out*.79*reach+up*(1.12-reach))
+                color = rng.choice((3,4,4,5))
+                g.face([p-w,p+w,q+w,q-w],color)
+                g.face([q-w,q+w,tip],color)
+        if entry:
+            for i in range(3):
+                palm(pos(2.03+i*.13,2.22),[3.45,4.35,3.85][i],1.6,axis(i*2.1)*.46)
+            for i in range(5):
+                bush(.46+i*.66,1.91,.39,.76+i*.055)
+            for i in range(7):
+                tuft(.49+i*.4,2.54,.47)
+            for i in range(5):
+                bush(.49+i*.48,3.03,.235,.29,i%2==0)
+        else:
+            for i in range(4):
+                palm(pos(.86+.18*i,1.08),.58+.14*i,1.03,axis(i*1.7)*.22)
+            for i in range(3):
+                bush(1.72,.51+i*.69,.36,.55,True)
+            for i in range(4):
+                bush(.43+i*.33,2.22,.325,.54)
+            for i in range(4):
+                tuft(.45+i*.29,2.78,.39)
+        g.finish(('Entry | triple palm and border' if entry else 'Garage | areca and ixora'),mats,group)
+
+
+front_garden()
+
+
 def broadleaf(seed, detailed=False):
     rng, g = random.Random(seed), Geo()
     g.detailed = detailed
