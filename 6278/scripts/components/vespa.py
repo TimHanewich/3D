@@ -47,9 +47,9 @@ def mesh(n,v,f,a,sub=0,bev=0):
     bm=bmesh.new(); bm.from_mesh(d); bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces)); bm.to_mesh(d); bm.free()
     for p in d.polygons: p.use_smooth=True
     if bev:
-        mod=o.modifiers.new('Edge radii','BEVEL'); mod.width=bev*U; mod.segments=3; mod.limit_method='ANGLE'
+        mod=o.modifiers.new('Edge radii','BEVEL'); mod.width=bev*U; mod.segments=1; mod.limit_method='ANGLE'
         o.modifiers.new('Normals','WEIGHTED_NORMAL')
-    if sub: o.modifiers.new('Surface','SUBSURF').levels=sub; o.modifiers[-1].render_levels=sub
+    if sub>=2: o.modifiers.new('Surface','SUBSURF').levels=1; o.modifiers[-1].render_levels=1
     return o
 def skin(n,rows,a,sub=2,loop=False,bev=0):
     k=len(rows[0]); l=len(rows); f=[]
@@ -59,7 +59,7 @@ def skin(n,rows,a,sub=2,loop=False,bev=0):
     if not loop: f.extend([tuple(range(k)),tuple(range((l-1)*k,l*k))])
     return mesh(n,sum(rows,[]),f,a,sub,bev)
 def line(n,p,r,a,smooth=True,closed=False):
-    d=b.data.curves.new(n,'CURVE'); d.dimensions='3D'; d.bevel_depth=r*U; d.bevel_resolution=3; d.resolution_u=10; d.use_fill_caps=True; d.materials.append(a)
+    d=b.data.curves.new(n,'CURVE'); d.dimensions='3D'; d.bevel_depth=r*U; d.bevel_resolution=0 if r<1.5 else 1; d.resolution_u=2; d.use_fill_caps=True; d.materials.append(a)
     sp=d.splines.new('BEZIER' if smooth else 'POLY'); pts=sp.bezier_points if smooth else sp.points; pts.add(len(p)-1)
     for q,w in zip(pts,p):
         if smooth: q.co=V(w); q.handle_left_type=q.handle_right_type='AUTO'
@@ -67,7 +67,7 @@ def line(n,p,r,a,smooth=True,closed=False):
     sp.use_cyclic_u=closed; return obj(n,d)
 def rod(p,q,r,a,n='Fitting'): return line(n,[p,q],r,a,False)
 def pw(x,e): return copysign(abs(x)**e,x)
-def ring(e=1,N=48): return [(pw(cos(T*i/N),e),pw(sin(T*i/N),e)) for i in range(N)]
+def ring(e=1,N=18): return [(pw(cos(T*i/N),e),pw(sin(T*i/N),e)) for i in range(N)]
 def loft(n,rows,a=paint,e=.72,axis=2):
     # station, start, end, half breadth, optional sweep at edge and lateral offset
     def row(t,x,X,w,s=0,y=0):
@@ -75,10 +75,10 @@ def loft(n,rows,a=paint,e=.72,axis=2):
     return skin(n,[row(*r) for r in rows],a)
 def ball(n,p,r,a,e=1):
     x,y,z=p; i,j,k=r
-    return skin(n,[[(x+i*u*pw(cos(t),e),y+j*v*pw(cos(t),e),z+k*pw(sin(t),e)) for u,v in ring(e,24)] for t in [(h-6)*pi/12.01 for h in range(13)]],a,1)
+    return skin(n,[[(x+i*u*pw(cos(t),e),y+j*v*pw(cos(t),e),z+k*pw(sin(t),e)) for u,v in ring(e,12)] for t in [(h-6)*pi/12.01 for h in range(13)]],a,1)
 def panel(n,pts,y,Y,a,bv=1): return skin(n,[[(x,h,z) for x,z in pts] for h in (y,Y)],a,0,False,bv)
-def lathe(n,x,y,z,profile,a,sub=1): return skin(n,[[(x+r*u,y+h,z+r*v) for u,v in ring(1,80)] for r,h in profile],a,sub,True)
-def hoop(x,y,z,r,w,a): lathe('Bead',x,y,z,[(r+w*u,w*v) for u,v in ring(1,8)],a,0)
+def lathe(n,x,y,z,profile,a,sub=1): return skin(n,[[(x+r*u,y+h,z+r*v) for u,v in ring(1,32)] for r,h in profile],a,sub,True)
+def hoop(x,y,z,r,w,a): lathe('Bead',x,y,z,[(r+w*u,w*v) for u,v in ring(1,6)],a,0)
 for x,z in [(603,403),(141,404)]:
     group('Front | cast wheel' if x>200 else 'Rear | cast wheel')
     lathe('120/70',x,0,z,[(59,-20),(62,-22),(70,-21),(78,-17),(81,-9),(81,9),(78,17),(70,21),(62,22),(59,20)],tyre,2)
@@ -187,11 +187,11 @@ for d in [-1,1]:
     rod((432,51*d,127),(435,66*d,130),9,black,'Bar support'); rod((435,62*d,130),(431,72*d,130),9,chrome)
     # Cross-sections normal to each swept grip axis, including rolled ends.
     def handle(n,sections,a):
-        return skin(n,[[(431-.325*(t-72)+.951*r*u+.024*r*v,d*(t+.309*r*u-.076*r*v),130+.08*(t-72)+.997*r*v) for u,v in ring(1,36)] for t,r in sections],a,1)
+        return skin(n,[[(431-.325*(t-72)+.951*r*u+.024*r*v,d*(t+.309*r*u-.076*r*v),130+.08*(t-72)+.997*r*v) for u,v in ring(1,12)] for t,r in sections],a,1)
     handle('Grip',[(70,5),(71,7),(73,7),(74,6.4),(104,6.4),(105,6.7),(113,6.7),(114,6)],tyre)
     handle('Counterweight',[(113,5),(113.6,6.3),(114,6.5),(115,6.3),(119,4.2),(119.5,3.6),(119.5,1.5)],chrome)
     handle('Fastener',[(119,2),(119.7,2.1),(119.9,1.7)],black)
-    handle('Knurl',[(74+.5*i,6.37 if i%2 else 6.66) for i in range(61)],tyre)
+    handle('Knurl',[(74+1.5*i,6.37 if i%2 else 6.66) for i in range(21)],tyre)
     for j in (72,105,112.8): handle('Mould line',[(j-.4,6.4),(j,7.1),(j+.4,6.4)],black)
     ball('Pivot',(450,d*57,130),(9,12,6),black,.62)
     rod((452,d*61,122),(452,d*61,127),2.5,steel,'Lever bolt')
@@ -208,7 +208,7 @@ for d in [-1,1]:
         return [(443+depth+.61*v+.08*u,d*(120+u+.31*v),53-v-.212*u+.009*u*v) for a,c in ring(.68,48) for u,v in [(a*19.9*scale,c*12.6*scale)]]
     skin('Mirror shell',[mirror_ring(s,h) for s,h in [(.14,8),(.66,6.8),(.92,4),(1,1),(1,-1),(.988,-1.7),(.945,-1.7),(.94,-.8),(.4,-.8)]],chrome)
     skin('Mirror silvering',[mirror_ring(s,h) for s,h in [(.94,-1),(.948,-1.43),(.93,-1.6),(.6,-1.82),(.2,-1.92)]],chrome)
-def lampRing(r): return [(503+u*r*.34,v*r,111+u*r*.94) for u,v in ring(1,72)]
+def lampRing(r): return [(503+u*r*.34,v*r,111+u*r*.94) for u,v in ring(1,32)]
 line('Headlamp rim',lampRing(29),4.6,chrome,False,True); line('Lens seal',lampRing(25),1.4,black,False,True)
 skin('Reflector',[[(x+h,y,z) for x,y,z in lampRing(r)] for r,h in [(26,-9),(26,0),(22,1),(12,3),(2,4)]],ice,1)
 for i in range(-4,5):
@@ -220,7 +220,7 @@ ball('Projector',(509,0,110),(5,9,8),chrome)
 from mathutils.bvhtree import BVHTree
 group('Insignia')
 def badge(text,p,size,rot,a):
-    f=b.data.curves.new(text,'FONT'); f.body=text; f.size=size*U; f.shear=.32; f.extrude=.0009; f.bevel_depth=.00055; f.materials.append(a)
+    f=b.data.curves.new(text,'FONT'); f.resolution_u=3; f.body=text; f.size=size*U; f.shear=.32; f.extrude=.0009; f.bevel_depth=0; f.materials.append(a)
     o=obj(text,f); o.location=V(p); o.rotation_euler=rot
 badge('GTS',(108,-89,316),10,(pi/2,.11,0),chrome)
 badge('Vespa',(500,-62,193),14,(pi/2,.15,.91),steel)
@@ -282,8 +282,8 @@ for o in list(C.objects):
         sp=o.data.splines[0]; sp.bezier_points[0].handle_left_type='AUTO'
         pts=[p.co.copy() for p in sp.bezier_points]; path=[]
         for a,q in zip(pts,pts[1:]):
-            for i in range(16):
-                p=a.lerp(q,i/16); project(p,rear,1,.18); path.append((366+p.x/U,p.y/U,484-p.z/U))
+            for i in range(4):
+                p=a.lerp(q,i/4); project(p,rear,1,.18); path.append((366+p.x/U,p.y/U,484-p.z/U))
         b.data.objects.remove(o,do_unlink=True); line('Coachwork seam',path,.45,black,False)
     if name=='Apron crown':
         for pt in o.data.splines[0].bezier_points: pt.co.z-=5*U
@@ -333,34 +333,13 @@ bezel('Speedometer background',outline,[(.9,1.45),(.89,1.68),(.73,1.68),(.25,1.6
 group('Cockpit | instruments')
 def dial(i,r):
     t=(i/140-.5)*2.24; return (r*sin(t),-6.4+r*cos(t))
-for i in range(0,141,2):
+for i in range(0,141,10):
     major=i%10==0
     stroke([dial(i,19.4),dial(i,17.75 if major else 18.62)],1.79,.108 if major else .054,white)
-    if i%20==0: printD(str(i),*dial(i,16.05),1.76,1.83,white,.16)
-    if major: stroke([dial(i,19.95),dial(i,20.04)],1.8,.14,white)
-stroke([dial(i,13.95) for i in range(141)],1.81,.18,scarlet)
-for i in range(0,141,8): stroke([dial(i,13.47),dial(i,14.1)],1.9,.08,ink)
-for i in [10,30,50,70]: printD(str(i),*dial(i*1.609,12.55),1.23,1.87,scarlet,.13)
-printD('km/h',-13.53,2.16,.84,1.86,white); printD('mph',-9.3,.5,.91,1.86,scarlet)
+stroke([dial(i,13.95) for i in range(0,141,5)],1.81,.18,scarlet)
 stroke([(-7,-1.9),(-14.45,-.64)],1.98,.21,scarlet,'Needle'); stroke([(-7,-1.83),(-14.39,-.56)],2.1,.052,white)
-printD('Vespa',0,.45,3.15,1.95,chrome,.32); stroke([(-3.9,-.82),(4.4,-.48)],1.93,.103,chrome)
-stroke([(-20,-1),(-19,-1),(-18.6,-.65),(-17.5,-.65),(-17.5,-2),(-19.3,-2),(-19.6,-1.7),(-20,-1.7)],1.92,.112,tell,'Check engine',False,True)
-stroke([(17.6,-1),(19,-1),(19.8,-.6),(19,-1.9),(17.8,-1.9),(17.6,-1)],1.92,.17,scarlet,'Oil')
 window=[(0,-1.6),(9,-2.3),(17,-5),(15,-8),(11,-14),(7,-14.45),(0,-14.6),(-7,-14.45),(-11,-14),(-15,-8),(-17,-5),(-9,-2.3)]
 bezel('LCD cavity',window,[(1.04,1.7),(1,1.87),(.94,1.87),(.6,1.87),(.25,1.87)],lcd)
-# Seven-segment time readout
-segments=[((-1,1),(1,1)),((1,1),(1,0)),((1,0),(1,-1)),((-1,-1),(1,-1)),((-1,0),(-1,-1)),((-1,1),(-1,0)),((-1,0),(1,0))]
-for x,code in zip([-2.42,-.98,.98,2.42],['12','012345','01236','01346']):
-    for j in code: stroke([(x+.52*u,-4.09+.87*v) for u,v in segments[int(j)]],2,.105,cyan,'Clock')
-for v in (-3.76,-4.44): stroke([(0,v),(0,v+.045)],2,.13,cyan)
-printD('12.6 V',-7.3,-5.68,1.26,2,cyan); printD('0 km',7.3,-5.68,1.26,2,cyan); printD('A B S',0,-7.28,1.05,2,cyan)
-for d in [-1,1]:
-    stroke([(x*d,y) for x,y in [(0,-5.46),(3,-5.46),(3.8,-3.8),(3.1,-5.54),(4,-6.54),(10,-6.54),(10.5,-5.81)]],2,.066,cyan)
-    stroke([(x*d,y) for x,y in [(1,-10),(8,-10),(8.8,-10.33),(8,-12.8)]],2,.082,cyan)
-    for i in range(7):
-        x=d*(12.98-i*.51); y=-6.84-i*.78
-        stroke([(x+d,y+.25),(x,y),(x-d,y+.25)],2,.21 if i>2 else .1,scarlet if d==1 and not i else cyan,'Level')
-    printD('F' if d<0 else 'H',13*d,-5.72,1,2,white); printD('E' if d<0 else 'C',9.48*d,-12.53,1,2,white)
 # Clear cover: low-reflectance thin optical film over the dial
 film=mat('Anti-reflection lens','b5cff7',.25,.18); nt=film.node_tree; mix=nt.nodes.new('ShaderNodeMixShader'); mix.inputs[0].default_value=.045
 nt.links.new(nt.nodes.new('ShaderNodeBsdfTransparent').outputs[0],mix.inputs[1]); nt.links.new(nt.nodes.get('Principled BSDF').outputs[0],mix.inputs[2]); nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs[0])
@@ -421,9 +400,9 @@ def face(u,v,h=0):
     well=5.6*ease((10.4-r)/3.8)
     return (421+.304*(v-156)+.0027*u*u-crown+well-h,-u,v)
 # Closed shell; tightly sampled around the switch, broad rolled perimeter.
-xs=[-67,-65,-62]+list(range(-58,-4,2))+[i*.5 for i in range(-8,51)]+list(range(26,60,2))+[62,65,67]
+xs=[-67,-65,-62]+list(range(-58,-4,4))+[i*.5 for i in range(-8,51,4)]+list(range(26,60,4))+[62,65,67]
 rows=[]
-for v in [150,152,154,156]+[157+i*.5 for i in range(50)]+list(range(183,293,2))+[295,299,302]:
+for v in [150,152,154,156]+[157+i*.5 for i in range(0,50,4)]+list(range(183,293,4))+[295,299,302]:
     row=[]
     for u in xs:
         w=u*(1-.115*ease((173-v)/23)-.09*ease((v-258)/44))
@@ -464,7 +443,7 @@ for (x,y),(X,Y) in zip(lid,lid[1:]+lid[:1]):
 line('Lid shut line',reveal,.36,gap,False,True)
 def D(u,v,h=0): return (416.54-.291*v-.957*h,-11-u,169.9-.957*v+.291*h)
 def disc(n,r,h,a,base):
-    skin(n,[[D(r*x,r*y,t) for x,y in ring(1,64)] for t in (base,h)],a,0,False,.12)
+    skin(n,[[D(r*x,r*y,t) for x,y in ring(1,20)] for t in (base,h)],a,0,False,.12)
 disc('Lock socket',6.85,-3.58,gap,-10)
 disc('Switch bezel',6.36,-3.04,black,-4)
 disc('Barrel ferrule',3.64,-2.8,steel,-3.3)
@@ -521,3 +500,11 @@ for part in C.objects:
     if not part.parent: part.matrix_world=transform@part.matrix_world
 b.context.view_layer.update()
 print('Vespa dimensions (length, width, height):',tuple((hi-lo)*factor))
+
+# Shared static-mesh bake, outside the launcher's discovery level.
+from pathlib import Path
+import runpy
+helper = Path(globals().get('__file__') or '.').resolve().parent / 'lib' / 'vehicle_mesh.py'
+if not helper.is_file():
+    helper = Path(r'C:\Users\timh\Downloads\tah\3D\6278\scripts\components\lib\vehicle_mesh.py')
+runpy.run_path(str(helper))['batch'](C, 'Vespa', 120000, frame @ center)

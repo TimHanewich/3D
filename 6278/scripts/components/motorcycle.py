@@ -2,10 +2,18 @@
 import bpy, math
 from math import sin,cos,pi,tau
 from mathutils import Vector
-b=bpy; op=b.ops; house=b.context.scene
+b=bpy; house=b.context.scene
 # Coordinates in meters, matching the default Honor rear garage bay.
 GARAGE_CENTER=(8.1278,8.2421,.184)
-sc=b.data.scenes.new('310 R | Build'); b.context.window.scene=sc
+collection_name='HONOR_GARAGE_MOTORCYCLE'
+old=b.data.collections.get(collection_name)
+if old is not None:
+ if not old.get('honor_garage_motorcycle'):
+  raise RuntimeError('Rename the existing unowned '+collection_name+' collection.')
+ for part in list(old.objects):b.data.objects.remove(part,do_unlink=True)
+ b.data.collections.remove(old)
+parked=b.data.collections.new(collection_name); parked['honor_garage_motorcycle']=True
+house.collection.children.link(parked)
 S=.00132
 P=lambda p:Vector(((p[0]-810)*S,-p[1]*S,(1004-p[2])*S))
 def paint(name,h,m=.0,r=.35):
@@ -14,22 +22,47 @@ def paint(name,h,m=.0,r=.35):
 W=paint('Pearl white','f3f6f3',.18,.22); B=paint('Racing blue','0063ae',.48,.21); K=paint('Enamel','191a1b',.52,.27); T=paint('Tyre','202022',0,.67); D=paint('Graphite','393b3d',.62); A=paint('Alloy','c4c7c6',.82,.24); H=paint('Chrome','e4e6e5',.96,.16); G=paint('Anodized gold','eba92b',.76,.23); L=paint('Saddle','303033',0,.58); R=paint('Tail lamp','ac1015',.3,.17); O=paint('Amber','ff6705'); F=paint('Lens','aec4ca',.6,.12); C=paint('Caliper','b99d74',.57); J=paint('Recess','090a0b')
 def finish(o,m,e=0):
  o.name=group+' | '+m.name; o.data.materials.append(m)
- if e:
-  v=o.modifiers.new('Edge radius','BEVEL'); v.width=e*S; v.segments=3; v.harden_normals=True
+ if e and e>=1.5:
+  v=o.modifiers.new('Edge radius','BEVEL'); v.width=e*S; v.segments=1; v.harden_normals=True
  return o
 def mesh(v,f,m,e=0,smooth=False):
- d=b.data.meshes.new(group); d.from_pydata([P(p) for p in v],[],f); d.update(); o=b.data.objects.new(group,d); sc.collection.objects.link(o)
+ d=b.data.meshes.new(group); d.from_pydata([P(p) for p in v],[],f); d.update(); o=b.data.objects.new(group,d); parked.objects.link(o)
  for p in d.polygons:p.use_smooth=smooth
  return finish(o,m,e)
+# Assemble all straight hardware in material buffers without context operators.
+hardware={}
 def rod(a,c,r,m,e=0,r2=None,n=32):
- u=P(c)-P(a); op.mesh.primitive_cone_add(vertices=n,radius1=r*S,radius2=(r2 if r2 is not None else r)*S,depth=u.length,location=(P(a)+P(c))/2); o=b.context.object; o.rotation_euler=u.to_track_quat('Z','Y').to_euler()
- for p in o.data.polygons:p.use_smooth=len(p.vertices)==4
- return finish(o,m,e)
+ start,end=P(a),P(c)
+ axis=end-start
+ if axis.length<1e-8:return
+ count=min(n,6 if r<10 else 10 if r<32 else 24)
+ rot=axis.to_track_quat('Z','Y')
+ x,y=rot@Vector((S,0,0)),rot@Vector((0,S,0))
+ verts,faces=hardware.setdefault((group,m),([],[]))
+ k=len(verts)
+ for center,radius in ((start,r),(end,r if r2 is None else r2)):
+  for i in range(count):
+   t=tau*i/count
+   verts.append(center+radius*(x*cos(t)+y*sin(t)))
+ for i in range(count):
+  j=(i+1)%count
+  faces.append((k+i,k+j,k+count+j,k+count+i))
+ faces.extend((tuple(reversed(range(k,k+count))),tuple(range(k+count,k+2*count))))
+
+def flush_hardware():
+ for (section,material),(verts,faces) in hardware.items():
+  data=b.data.meshes.new(section)
+  data.from_pydata(verts,[],faces)
+  data.materials.append(material)
+  for poly in data.polygons:poly.use_smooth=len(poly.vertices)==4
+  obj=b.data.objects.new(section+' | fittings',data)
+  parked.objects.link(obj)
+ hardware.clear()
 def disc(x,y,z,r,w,m,e=1,n=48):return rod((x,y-w/2,z),(x,y+w/2,z),r,m,e,n=n)
 def line(p,r,m):
- d=b.data.curves.new(group,'CURVE'); d.dimensions='3D'; d.bevel_depth=r*S; d.bevel_resolution=3; d.resolution_u=8; d.use_fill_caps=True; s=d.splines.new('BEZIER'); s.bezier_points.add(len(p)-1)
+ d=b.data.curves.new(group,'CURVE'); d.dimensions='3D'; d.bevel_depth=r*S; d.bevel_resolution=1; d.resolution_u=2; d.use_fill_caps=True; s=d.splines.new('BEZIER'); s.bezier_points.add(len(p)-1)
  for q,a in zip(s.bezier_points,p):q.co=P(a); q.handle_left_type=q.handle_right_type='AUTO'
- o=b.data.objects.new(group,d); sc.collection.objects.link(o); return finish(o,m)
+ o=b.data.objects.new(group,d); parked.objects.link(o); return finish(o,m)
 def panel(p,y,w,m,e=3,bulge=0):
  # outline in reference pixels; optional individual lateral offsets
  n=len(p); sign=1 if y>=0 else -1; v=[(a[0],y+sign*((a[2] if len(a)>2 else 0)+k),a[1]) for k in (-w,0) for a in p]; f=[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]; f.append(tuple(reversed(range(n))))
@@ -44,7 +77,7 @@ def loft(rows,m,power=.64,sub=2):
   for j in range(n):
    a=tau*j/n; v.append((x,w*sp(cos(a)),(t+h+(h-t)*sp(sin(a)))/2)); k=i*n+j; l=i*n+(j+1)%n
    if i:f.append((k-n,l-n,l,k))
- f += [tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))]; o=mesh(v,f,m,0,True); o.modifiers.new('Form','SUBSURF').levels=sub; return o
+ f += [tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))]; o=mesh(v,f,m,0,True); o.modifiers.new('Form','SUBSURF').levels=1; return o
 def ring(x,y,z,profile,m):
  v=[]; f=[]; n=len(profile)
  for i in range(128):
@@ -61,7 +94,7 @@ def bolt(x,y,z,r=6):
   disc(x,y-s*6,z,r+1,12,D,1)
  disc(x,y,z,r+2,4,K); disc(x,y+s*3,z,r,5,A,1,6); disc(x,y+s*6,z,r*.45,1,D,0,6)
 def label(txt,x,y,z,size,m,angle=0):
- op.object.text_add(location=P((x,y,z)),rotation=(pi/2,angle,0)); o=b.context.object; o.data.body=txt; o.data.size=size*S; o.data.align_x='CENTER'; o.data.align_y='CENTER'; o.data.extrude=.00045; o.data.shear=.2; finish(o,m)
+ o=b.data.objects.new(group,b.data.curves.new(group,'FONT')); parked.objects.link(o); o.location=P((x,y,z)); o.rotation_euler=(pi/2,angle,0); o.data.resolution_u=3; o.data.body=txt; o.data.size=size*S; o.data.align_x='CENTER'; o.data.align_y='CENTER'; o.data.extrude=.00045; o.data.shear=.2; finish(o,m)
 for x,front in [(296,False),(1352,True)]:
  group='Front wheel' if front else 'Rear wheel'; z=771; w=57 if front else 74
  ring(x,0,z,[(170,-w*.65),(176,-w*.94),(193,-w),(214,-w*.83),(229,-w*.48),(233,-w*.22),(233,w*.22),(229,w*.48),(214,w*.83),(193,w),(176,w*.94),(170,w*.65)],T)
@@ -134,7 +167,7 @@ for i,(x,w,t,h,bottom) in enumerate(stations):
   for j in range(n):
    k=i*n+j; l=i*n+(j+1)%n; f.append((k-n,l-n,l,k))
 f.extend([tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))])
-tank=mesh(v,f,W,0,True); tank.name='Tank | continuous pearl shell'; sub=tank.modifiers.new('Shoulder smoothing','SUBSURF'); sub.levels=2; sub.render_levels=2
+tank=mesh(v,f,W,0,True); tank.name='Tank | continuous pearl shell'; sub=tank.modifiers.new('Shoulder smoothing','SUBSURF'); sub.levels=1; sub.render_levels=1
 rod((895,0,264),(895,0,252),37,A,2)
 loft([(222,26,334,340),(299,91,327,390),(441,112,363,490),(565,92,423,489),(757,73,428,478)],K)
 loft([(247,59,322,339),(264,94,309,345),(395,116,316,369),(469,106,326,396),(488,103,386,465),(577,97,411,483),(681,77,423,472),(714,82,391,477),(786,89,437,465)],L,.48)
@@ -281,35 +314,18 @@ def bezel(poly,d,h,m,e=.5):
  n=len(poly); verts=[dash(u,v,k) for k in (d-h,d) for u,v in poly]; faces=[tuple(reversed(range(n))),tuple(range(n,2*n))]+[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]; mesh(verts,faces,m,e)
 def tile(u,v,w,h,d,m):
  bezel([(u-w/2,v-h/2),(u+w/2,v-h/2),(u+w/2,v+h/2),(u-w/2,v+h/2)],d,.45,m,.07)
-def printlcd(text,u,v,size,m=ink):
- op.object.text_add(location=P(dash(u,v,1.1))); o=b.context.object; o.rotation_euler=basis.to_euler(); o.data.body=text; o.data.align_x='CENTER'; o.data.align_y='CENTER'; o.data.size=size*S; o.data.extrude=.00004; finish(o,m)
 outline=[(-83,-20),(-64,-39),(59,-39),(83,-19),(79,26),(65,36),(-65,36),(-80,26)]
 bezel(outline,-2,37,K,4); bezel([(u*.96,v*.91) for u,v in outline],0,4,glass,1.5)
 bezel([(-78,30),(78,30),(66,37),(-66,37)],15,23,K,2)
 bezel([(-43,-20),(43,-20),(43,20),(-43,20)],.6,1,lcd,.35)
 for u in (-62,62):rod(dash(u,-24,0),dash(u,-24,3),4,D,.6)
-printlcd('ODO',-31,16,4); printlcd('7483 mi',-13,10,8); printlcd('mph',-2,-7,4); printlcd('GEAR',20,-3,4); printlcd('rpm x 1000',-18,-26,4,A)
 def digit(num,u,v,k):
  for seg in {0:'abcdef',4:'bcfg',9:'abcdfg',6:'acdefg'}[num]:
   x,y={'a':(0,2),'b':(1,1),'c':(1,-1),'d':(0,-2),'e':(-1,-1),'f':(-1,1),'g':(0,0)}[seg]; tile(u+x*k,v+y*k,(.36 if x else 1.78)*k,(1.75 if x else .36)*k,1,ink)
-digit(0,-22,-4,4); printlcd('N',30,-5,16); printlcd('19:13',28,14,5)
-for s in (-1,1):
- for j in range(3):printlcd(('ABS','N','<')[j] if s<0 else ('!','OIL','>')[j],s*56,-11+j*11,4,D)
-for i in range(12):
- tile(-38+i*6.8,-16,1,3,1,ink); printlcd(str(i),-36+i*6.8,-17,2.5)
-for i in range(6):tile(13,4+i*2.5,4,2,1,ink)
-printlcd('F',19,17,3); printlcd('E',19,4,3)
+digit(0,-22,-4,4)
 # Ignition and key below the cluster
 rod((1145,0,277),(1145,0,247),17,K,2); rod((1145,0,247),(1145,0,244),12,A,1); rod((1145,0,244),(1134,0,231),9,K,1); rod((1134,0,231),(1131,0,228),6,A,1)
 rod((1084,133,224),(1084,133,182),18,D,2,n=8); rod((1084,133,182),(1084,133,177),20,K,1,n=8)
-group='Studio'
-sc.world=b.data.worlds.new('Soft white'); sc.world.use_nodes=True; bg=sc.world.node_tree.nodes.get('Background'); bg.inputs[0].default_value=(.72,.72,.72,1); bg.inputs[1].default_value=.65
-op.mesh.primitive_plane_add(size=200,location=(0,0,-.002)); finish(b.context.object,W)
-def aim(o):o.rotation_euler=(Vector((0,0,.63))-o.location).to_track_quat('-Z','Y').to_euler()
-for loc,power,size in [((1,-3,4),320,3),((-3,-1,2),180,2),((0,3,4),450,3)]:
- op.object.light_add(type='AREA',location=loc); o=b.context.object; o.data.energy=power; o.data.shape='DISK'; o.data.size=size; aim(o)
-sc.render.resolution_x=1620; sc.render.resolution_y=1080; sc.render.resolution_percentage=100; sc.render.engine='CYCLES'; sc.cycles.samples=48; sc.cycles.use_denoising=True
-op.object.select_all(action='DESELECT')
 group='Tail structure'
 loft([(96,41,399,434),(139,48,390,423),(213,45,377,404),(283,62,348,393)],K,.4)
 for s in (-1,1):
@@ -336,10 +352,6 @@ for s in (-1,1):
  rod((1128,s*94,260),(1128,s*94,256),10,D,1,n=6)
  rod((1129,s*44,264),(1129,s*94,272),14,A,2,n=8)
  rod((1115,s*45,261),(1143,s*45,261),12,A,2,n=8)
-nt=sc.world.node_tree
-ray=nt.nodes.new('ShaderNodeLightPath')
-strength=nt.nodes.new('ShaderNodeMath'); strength.operation='MULTIPLY_ADD'; strength.inputs[1].default_value=12; strength.inputs[2].default_value=.65
-nt.links.new(ray.outputs['Is Camera Ray'],strength.inputs[0]); nt.links.new(strength.outputs[0],bg.inputs[1])
 group='Profile details'
 for s in (-1,1):
  panel([(712,399),(776,441),(750,472),(678,472)],s*111,50,L,5)
@@ -386,17 +398,11 @@ for s in (-1,1):
  line([(514,s*156,691),(618,s*156,743),(682,s*156,731)],4,D)
  panel([(778,861),(842,832),(966,825),(1051,778),(1103,867),(1058,882),(813,879)],s*119,45,K,4,26)
 
-for ob in sc.objects:
- if ob.type=='MESH' and ob.dimensions.x>100:
-  ob.scale=(1,1,1)
-for obj in sc.objects:
+flush_hardware()
+b.context.view_layer.update()
+for obj in parked.objects:
  if obj.name.startswith('Side stand') and obj.type in {'MESH','CURVE'}:
   if min((obj.matrix_world@Vector(c)).z for c in obj.bound_box)<.18:obj.hide_render=True
- if obj.type=='MESH' and obj.dimensions.x>100:
-  floor=paint('White sweep','ffffff',0,.9); obj.data.materials[0]=floor
-  node=floor.node_tree.nodes.get('Principled BSDF'); node.inputs['Emission Color'].default_value=(1,1,1,1); node.inputs['Emission Strength'].default_value=.55
-sc.view_settings.view_transform='Khronos PBR Neutral'
-sc.view_settings.exposure=-.65
 B.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.001,.066,.23,1)
 G.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value=.92
 group='Steering bridge'
@@ -428,23 +434,13 @@ panel([(896,243),(914,243),(914,248),(896,248)],9,18,alloy,1)
 b.context.view_layer.update()
 pivot=P((1105,0,230))
 tilt=Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(-10),4,'Y') @ Matrix.Translation(-pivot)
-for part in sc.objects:
+for part in parked.objects:
  if part.type!='MESH' or not part.name.startswith('Steering bridge |'):continue
  pts=[part.matrix_world@Vector(c) for c in part.bound_box]
  if max(abs(p.y) for p in pts)<57*S and min(p.z for p in pts)>(1004-236)*S and min(p.x for p in pts)>(1070-810)*S:
   part.matrix_world=tilt@part.matrix_world
-# Transfer only the motorcycle; keep Honor's cameras, lights and world intact.
-collection_name='HONOR_GARAGE_MOTORCYCLE'
-old=b.data.collections.get(collection_name)
-if old is not None:
- if not old.get('honor_garage_motorcycle'):
-  raise RuntimeError('Rename the existing unowned '+collection_name+' collection.')
- for part in list(old.objects):b.data.objects.remove(part,do_unlink=True)
- b.data.collections.remove(old)
-parked=b.data.collections.new(collection_name); parked['honor_garage_motorcycle']=True
-house.collection.children.link(parked)
 b.context.view_layer.update()
-parts=[part for part in sc.objects if part.type in {'MESH','CURVE','FONT'} and part.dimensions.x<100]
+parts=[part for part in parked.objects if part.type in {'MESH','CURVE','FONT'} and part.dimensions.x<100]
 points=[part.matrix_world@Vector(c) for part in parts for c in part.bound_box]
 x0=min(p.x for p in points); x1=max(p.x for p in points)
 scale=2.005/(x1-x0)  # BMW G 310 R overall length in meters; uniform scale.
@@ -454,13 +450,13 @@ transform=(Matrix.Translation(center) @ Matrix.Rotation(-pi/2,4,'Z') @
            Matrix.Scale(scale,4) @ Matrix.Translation((-(x0+x1)/2,0,-min(p.z for p in points))))
 for part in parts:
  part.matrix_world=transform@part.matrix_world
- parked.objects.link(part)
- for link in list(part.users_collection):
-  if link!=parked:link.objects.unlink(part)
-b.context.window.scene=house
-for part in list(sc.objects):b.data.objects.remove(part,do_unlink=True)
-world=sc.world
-b.data.scenes.remove(sc)
-if world.users==0:b.data.worlds.remove(world)
 b.context.view_layer.update()
 print('Parked BMW G 310 R at %s; nominal length 2.005 m.' % (tuple(center),))
+
+# Shared static-mesh bake, outside the launcher's discovery level.
+from pathlib import Path
+import runpy
+helper = Path(globals().get('__file__') or '.').resolve().parent / 'lib' / 'vehicle_mesh.py'
+if not helper.is_file():
+    helper = Path(r'C:\Users\timh\Downloads\tah\3D\6278\scripts\components\lib\vehicle_mesh.py')
+runpy.run_path(str(helper))['batch'](parked, 'BMW', 100000, center)
