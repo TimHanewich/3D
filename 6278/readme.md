@@ -1,11 +1,4 @@
 ## To Change:
-- Pebbletec in pool
-- Skybox
-- Greenery has a gentle wrap around slope
-- Front landscape
-- Coach ligght rotation
-- Tub faucet
-- `cameras.py`
 
 ## When Rendering
 Prompt:
