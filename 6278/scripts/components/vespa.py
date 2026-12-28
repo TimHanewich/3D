@@ -1,21 +1,37 @@
-"""Vespa GTS study. Run in Blender's Text Editor. Builds a fresh scene.
+"""Vespa GTS study. Run in Blender's Text Editor. Park beside the BMW in the Honor garage.
 Dimensions in side-elevation drawing units (x, transverse, down).
 """
 import bpy as b
 from math import sin,cos,pi,copysign
 from mathutils import Vector
-S=b.data.scenes.new('GTS | Sabbia')
-b.context.window.scene=S
+from mathutils import Matrix
+GARAGE_CENTER=(9.29,8.2421,.184)
+LENGTH=1.98  # Nominal Vespa GTS overall length, metres.
+name='HONOR_GARAGE_VESPA'
+tag='honor_garage_vespa'
+S=b.context.scene
+old=b.data.collections.get(name)
+if old is not None:
+    if not old.get(tag): raise RuntimeError('Unowned collection: '+name)
+    for part in list(old.objects):
+        data=part.data
+        b.data.objects.remove(part,do_unlink=True)
+        if data and not data.users: b.data.batch_remove(ids=[data])
+    b.data.collections.remove(old)
+    for a in list(b.data.materials):
+        if a.get(tag) and not a.users: b.data.materials.remove(a)
+C=b.data.collections.new(name); C[tag]=True
+S.collection.children.link(C)
 U=.003
 T=2*pi
 def V(p): return Vector(((p[0]-366)*U,p[1]*U,(484-p[2])*U))
 def group(n):
-    global C
-    C=b.data.collections.new(n); S.collection.children.link(C)
+    global section
+    section=n
 def obj(n,data):
-    o=b.data.objects.new(n,data); C.objects.link(o); return o
+    o=b.data.objects.new(n,data); C.objects.link(o); o['section']=section; return o
 def mat(n,c,m=0,r=.32,coat=0,grain=0):
-    a=b.data.materials.new(n); a.use_nodes=True
+    a=b.data.materials.new(n); a[tag]=True; a.use_nodes=True
     nodes=a.node_tree.nodes; link=a.node_tree.links; bs=nodes.get('Principled BSDF')
     col=tuple((v/255)**2.2 for v in bytes.fromhex(c))+(1,); a.diffuse_color=col
     for k,v in [('Base Color',col),('Metallic',m),('Roughness',r),('Coat Weight',coat),('Coat Roughness',.13)]: bs.inputs[k].default_value=v
@@ -217,14 +233,14 @@ rod((346,-32,415),(346,32,415),5,steel)
 b.context.view_layer.update()
 graph=b.context.evaluated_depsgraph_get()
 def surface(names):
-    return [BVHTree.FromObject(o,graph) for o in S.objects if o.name.split('.')[0] in names]
+    return [BVHTree.FromObject(o,graph) for o in C.objects if o.name.split('.')[0] in names]
 rear=surface(['Side pressing','Rear shell','Undertray','Floor']); front=surface(['Apron','Horn spine']); seat=surface(['Dished two-up saddle'])
 def project(v,trees,axis,offset):
     p=v.to_3d(); d=1 if axis==0 or v[1]>0 else -1; p[axis]=d*2
     ray=Vector((0,0,0)); ray[axis]=-d
     hits=[t.ray_cast(p,ray)[0] for t in trees]; hits=[q[axis]*d for q in hits if q is not None]
     if hits: v[axis]=d*(max(hits)+offset*U)
-for o in list(S.objects):
+for o in list(C.objects):
     name=o.name.split('.')[0]; part=o.users_collection[0].name
     if o.type=='FONT':
         if name=='Vespa': project(o.location,front,0,4)
@@ -254,7 +270,7 @@ for o in list(S.objects):
 group('Lamp bucket')
 # The one-piece handlebar fairing below terminates inside this collar.
 skin('Chrome collar',[[(x+shift,y,z) for x,y,z in lampRing(r)] for shift,r in [(-3,32),(-2,33),(6,33),(8,32),(8,29)]],chrome)
-for o in list(S.objects):
+for o in list(C.objects):
     name=o.name.split('.')[0]
     if name=='Louver surround':
         for v in o.data.vertices:
@@ -268,7 +284,7 @@ for o in list(S.objects):
         for a,q in zip(pts,pts[1:]):
             for i in range(16):
                 p=a.lerp(q,i/16); project(p,rear,1,.18); path.append((366+p.x/U,p.y/U,484-p.z/U))
-        o.hide_render=True; o.hide_viewport=True; line('Coachwork seam',path,.45,black,False)
+        b.data.objects.remove(o,do_unlink=True); line('Coachwork seam',path,.45,black,False)
     if name=='Apron crown':
         for pt in o.data.splines[0].bezier_points: pt.co.z-=5*U
     if name=='Apron edging':
@@ -475,26 +491,33 @@ for a in [ink,lcd,tyre]:
     if a!=tyre: a.node_tree.nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.085
 mix.inputs[0].default_value=.012
 # Flush mount the outer script emblem on the convex apron.
-for o in list(S.objects):
-    if o.type=='FONT' and o.data.body=='Vespa' and o.users_collection[0].name.startswith('Insignia'):
+for o in list(C.objects):
+    if o.type=='FONT' and o.data.body=='Vespa' and o['section'].startswith('Insignia'):
         b.context.view_layer.update()
         m=b.data.meshes.new_from_object(o.evaluated_get(b.context.evaluated_depsgraph_get()))
         m.transform(o.matrix_world)
         for vert in m.vertices: project(vert.co,front,0,.48)
-        emblem=obj('Apron lettering',m); o.hide_render=True; o.hide_viewport=True
-for n,p,target,lens in [('Column',(245,-45,117),(423,0,182),45),('Inner shield',(199,135,92),(444,0,222),45),('Cockpit',(60,222,-461),D(0,6),73),('Rider',(-275,0,-239),D(0,-1),91),('Instruments',D(0,0,205),D(0,0),102)]:
-    data=b.data.cameras.new(n); cam=obj(n,data); cam.location=V(p); cam.rotation_euler=(V(target)-cam.location).to_track_quat('-Z','Y').to_euler(); data.lens=lens; data.clip_start=.01
-group('Studio')
-backdrop=mat('Warm grey','bdb9b1',0,.72)
-profile=[(-8000,484),(2400,484)]+[(2400+950*sin(i*pi/48),-466+950*cos(i*pi/48)) for i in range(1,25)]+[(3350,-3500)]
-mesh('Sweep',[(x,y,z) for y,z in profile for x in (-6000,6000)],[(i,i+1,i+3,i+2) for i in range(0,len(profile)*2-2,2)],backdrop)
-S.world=b.data.worlds.new('Softbox'); S.world.use_nodes=True; S.world.node_tree.nodes.get('Background').inputs[0].default_value=(.16,.17,.19,1)
-def aim(o,p,target=(350,0,263)):
-    o.location=V(p); o.rotation_euler=(V(target)-o.location).to_track_quat('-Z','Y').to_euler()
-for p,w,h,power in [((200,-650,-450),4,1.7,470),((0,430,-160),3,1,510),((990,-250,140),1,3,230),((-400,-240,210),.65,3,155)]:
-    l=b.data.lights.new('Strip','AREA'); l.shape='RECTANGLE'; l.size=w; l.size_y=h; l.energy=power*.32; aim(obj('Strip',l),p)
-for n,p in [('Three quarter',(1380,-1150,-40)),('Profile',(350,-3000,263))]:
-    c=b.data.cameras.new(n); o=obj(n,c); aim(o,p,(350,0,282) if n=='Three quarter' else (350,0,263)); c.lens=68
-    if n=='Profile': c.type='ORTHO'; c.ortho_scale=2.22
-    S.camera=o
-S.render.engine='CYCLES'; S.cycles.samples=48; S.cycles.use_denoising=True; S.render.resolution_x=1920; S.render.resolution_y=1280; S.render.resolution_percentage=100; S.render.image_settings.file_format='PNG'; S.view_settings.look='AgX - Medium High Contrast'
+        emblem=obj('Apron lettering',m); b.data.objects.remove(o,do_unlink=True)
+
+# Centre the evaluated body on its parking bay, front wheel toward the door.
+b.context.view_layer.update()
+graph=b.context.evaluated_depsgraph_get()
+points=[]
+for o in C.objects:
+    if o.hide_render: continue
+    part=o.evaluated_get(graph)
+    mesh=part.to_mesh()
+    matrix=part.matrix_world.copy()
+    points.extend(matrix@v.co for v in mesh.vertices)
+    part.to_mesh_clear()
+lo,hi=[Vector([fn(p[i] for p in points) for i in range(3)]) for fn in (min,max)]
+factor=LENGTH/(hi.x-lo.x)
+center=Vector(GARAGE_CENTER)
+slab=next((o for o in S.objects if o.name.startswith('Main foundation')),None)
+frame=slab.matrix_world.copy() if slab else Matrix.Identity(4)
+transform=(frame @ Matrix.Translation(center) @ Matrix.Rotation(-pi/2,4,'Z') @
+           Matrix.Scale(factor,4) @ Matrix.Translation((-(lo.x+hi.x)/2,-(lo.y+hi.y)/2,-lo.z)))
+for part in C.objects:
+    if not part.parent: part.matrix_world=transform@part.matrix_world
+b.context.view_layer.update()
+print('Vespa dimensions (length, width, height):',tuple((hi-lo)*factor))
