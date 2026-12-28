@@ -1089,7 +1089,6 @@ entry_center_x = (FOYER_X + STAIR_X0) / 2 if BUILD_FIRST_FLOOR else GARAGE_W + 2
 step_center_x = entry_center_x if BUILD_FIRST_FLOOR else 8.585
 box('Entry threshold step', (step_center_x - 0.575, PORCH_FRONT - 0.30, 0.015),
     (step_center_x + 0.575, PORCH_FRONT, 0.105), M['concrete'], .003)
-box('Rear lanai slab', (0, BACK, 0.025), (LANAI_W, BACK + LANAI_D, FF), M['concrete'])
 # A shared structural plate and finish layers use exactly the same stair hole.
 # When the second floor is enabled it retains its structural support even if
 # the first-floor inspection switch removes the deeper ceiling layer.

@@ -32,7 +32,7 @@ Coordinates are built in plan feet, then converted to meters. +Y is backyard.
 The plan ALREADY specifies garage R: do not mirror the pool again.
 If the original main foundation exists, its rear edge/top and object transform
 anchor the new model. Otherwise use the known house coordinates as a fallback.
-Existing lanai geometry and slab remain untouched; deck paving stops at its edge.
+Deck paving continues beneath the rear lanai.
 """
 
 import math
@@ -101,14 +101,8 @@ def house_anchor():
     rear, top = max(p.y for p in points), max(p.z for p in points)
     origin = Vector(((x0 + x1 - DECK_W * FT) / 2, rear, top))
     anchor = foundation.matrix_world @ Matrix.Translation(origin)
-    # Locate the existing slab without modifying it or putting new pavers on it.
-    slab = next((o for o in house.all_objects
-                 if o.type == 'MESH' and o.name.startswith('Rear lanai slab')), None)
-    if slab is not None:
-        inverse = anchor.inverted()
-        local = [inverse @ (slab.matrix_world @ v.co) / FT for v in slab.data.vertices]
-        lanai_x = min(p.x for p in local)
-        lanai_y = max(p.y for p in local)
+    # Match the former slab edge for the screen enclosure.
+    lanai_x = (x0 - origin.x) / FT
     return anchor, lanai_x, lanai_y
 
 
@@ -671,10 +665,9 @@ geo.finish('Glacier | mitered single bullnose coping stones', PAVERS, 'Deck and 
 
 # ------------------------------- paver terrace --------------------------------
 # Rectangular subtraction creates the stepped hole without boolean modifiers.
-# The existing lanai is excluded, so the house slab is neither covered nor edited.
+# Continue the deck bed and paving beneath the rear lanai.
 HOLES = [(6 - COPING_W, 15 - COPING_W, 30 + COPING_W, 27 + COPING_W),
-         (6 - COPING_W, 11.5 - COPING_W, 13 + COPING_W, 15),
-         (LANAI_X, 0, DECK_W + 0.01, LANAI_Y)]
+         (6 - COPING_W, 11.5 - COPING_W, 13 + COPING_W, 15)]
 HOLES += [(a, 27, b, 30) for a, b, height in FEATURES]
 
 
@@ -688,7 +681,7 @@ def deck_regions(rect):
 geo = Geo()
 for x0, y0, x1, y1 in deck_regions((0, 0, DECK_W, DECK_D)):
     geo.box(x0, y0, -0.34, x1, y1, -0.203)
-geo.finish('deck bed with open basin and lanai cutouts', M['joint'], 'Deck and coping')
+geo.finish('deck bed with open basin and feature cutouts', M['joint'], 'Deck and coping')
 
 # Tremron PV21330: 9 inch courses, shuffled 6/9/12 inch lengths, 60 mm thick.
 # Alternate the starter cuts to break up aligned cross joints.
