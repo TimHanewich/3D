@@ -189,12 +189,51 @@ def material(name, rgb, roughness=0.6, noise=0.0, metallic=0.0):
     mat.diffuse_color = color(rgb)
     bsdf = mat.node_tree.nodes.get('Principled BSDF')
     bsdf.inputs['Base Color'].default_value = color(rgb)
-    # Base Color only; legacy roughness/noise/metallic arguments are ignored.
+    if name == 'Aqua Blue pebble finish':
+        link = mat.node_tree.links.new
+
+        def node(kind, x, y):
+            n = mat.node_tree.nodes.new('ShaderNode' + kind)
+            n.location = (x, y)
+            return n
+
+        coords = node('TexCoord', -1450, 100)
+        stones = node('TexVoronoi', -1240, 100)
+        stones.inputs['Scale'].default_value = 175.0  # roughly 6 mm spacing
+        link(coords.outputs['Object'], stones.inputs['Vector'])
+        channel = node('SeparateXYZ', -1020, 300)
+        link(stones.outputs['Color'], channel.inputs[0])
+        palette = node('ValToRGB', -820, 350)
+        ramp = palette.color_ramp
+        ramp.interpolation = 'CONSTANT'
+        ramp.elements.remove(ramp.elements[1])
+        for pos, rgb in [(0.0, (0.05, 0.13, 0.17)), (0.07, (0.02, 0.39, 0.58)),
+                         (0.25, (0.24, 0.62, 0.70)), (0.51, (0.48, 0.69, 0.71)),
+                         (0.74, (0.76, 0.86, 0.83)), (0.95, (0.73, 0.57, 0.33))]:
+            stop = ramp.elements.new(pos) if pos else ramp.elements[0]
+            stop.color = color(rgb)
+        link(channel.outputs['X'], palette.inputs[0])
+        mask = node('ValToRGB', -820, 20)
+        mask.color_ramp.elements[0].position = 0.47
+        mask.color_ramp.elements[1].position = 0.55
+        link(stones.outputs['Distance'], mask.inputs[0])
+        mix = node('MixRGB', -470, 280)
+        link(mask.outputs[0], mix.inputs[0])
+        link(palette.outputs[0], mix.inputs[1])
+        mix.inputs[2].default_value = color((0.56, 0.81, 0.85))
+        link(mix.outputs[0], bsdf.inputs['Base Color'])
+        bump = node('Bump', -470, -60)
+        bump.invert = True
+        bump.inputs['Strength'].default_value = 0.32
+        bump.inputs['Distance'].default_value = 0.00035
+        link(mask.outputs[0], bump.inputs['Height'])
+        link(bump.outputs[0], bsdf.inputs['Normal'])
+        bsdf.inputs['Roughness'].default_value = 0.48
     return mat
 
 
 M = {
-    'pebble': material('pale blue StoneScapes-style pebble - shade inferred', (0.67, 0.82, 0.85), 0.48, 0.0018),
+    'pebble': material('Aqua Blue pebble finish', (0.43, 0.74, 0.80)),
     'concrete': material('structural concrete', (0.57, 0.57, 0.53), 0.9, 0.002),
     'grout': material('blue gray tile grout', (0.29, 0.39, 0.43), 0.75),
     'joint': material('warm gray paver joints', (0.57, 0.55, 0.51), 0.9),
