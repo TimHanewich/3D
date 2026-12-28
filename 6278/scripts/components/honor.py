@@ -2897,6 +2897,11 @@ def build_lighting():
         stair_x = (STAIR_X0 + STAIR_X1) / 2
         ceiling_group('Stairwell', 2, z, [(stair_x, STAIR_Y0 + 0.50),
                                           (stair_x, STAIR_HOLE[3] - 0.50)])
+        # Keep the fan prewires clear; mount suite lights on the flat tray border.
+        ceiling_group('Primary perimeter', 2, z, [(x, y) for x in (6.55, 9.23) for y in (13.35, 16.1)])
+        for room, center in [('Bedroom two', 8.09), ('Bedroom three', 12.84)]:
+            ceiling_group(room, 2, z, [(x, center) for x in (1.02, 2.80)])
+        ceiling_group('Vanities', 2, z, [(3.65, 14.78), (5.12, 14.78), (4.52, 8.65)])
         ceiling_group('Master shower', 2, z, [(UP_MASTER_SHOWER_WINDOW_X, 16.39)])
         ceiling_group('Guest tub', 2, z, [((UP_BED_X + UP_BATH2_X) / 2, FRONT + 0.615)])
         ceiling_group('Walk-in closet', 2, z, [(1.04, 15.71)])
