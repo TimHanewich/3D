@@ -816,10 +816,11 @@ def window(f, op, slider=False):
     elif op['h'] > 1.1 and op['name'] != 'stairwell side':
         meeting = z + op['h'] * 0.48
         f.solid(g, a, b, -0.078, 0.0, meeting - 0.027, meeting + 0.027)
-        # FH-1: divided upper sash over a comparatively plain lower sash.
-        f.solid(g, c - 0.012, c + 0.012, -0.062, -0.014, meeting + 0.027, t - 0.035)
-        mid = (meeting + t) / 2
-        f.solid(g, a + 0.035, b - 0.035, -0.062, -0.014, mid - 0.012, mid + 0.012)
+        # Only front-facing windows have divided upper sashes.
+        if f.n.y < -0.999:
+            f.solid(g, c - 0.012, c + 0.012, -0.062, -0.014, meeting + 0.027, t - 0.035)
+            mid = (meeting + t) / 2
+            f.solid(g, a + 0.035, b - 0.035, -0.062, -0.014, mid - 0.012, mid + 0.012)
     g.finish(f.name + ' | ' + op['name'] + ' sash and muntins', M['wood'], 0.001)
     if op['shutters']:
         for side in (-1, 1):
