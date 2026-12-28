@@ -385,11 +385,7 @@ for s in (-1,1):
  rod((856,s*100,554),(862,s*77,544),12,D)
  line([(514,s*156,691),(618,s*156,743),(682,s*156,731)],4,D)
  panel([(778,861),(842,832),(966,825),(1051,778),(1103,867),(1058,882),(813,879)],s*119,45,K,4,26)
-sc.objects['Three quarter'].location=(3.45,-4.4,1.92); aim(sc.objects['Three quarter']); sc.objects['Three quarter'].data.ortho_scale=2.32
-quarter=sc.objects['Three quarter']; quarter.data.type='PERSP'; quarter.data.lens=79; quarter.location=(2.98,-3.63,1.65); aim(quarter)
-profile.data.ortho_scale=1620*S
-profile.location.z=(1004-540)*S
-quarter.data.lens=73
+
 for ob in sc.objects:
  if ob.type=='MESH' and ob.dimensions.x>100:
   ob.scale=(1,1,1)
