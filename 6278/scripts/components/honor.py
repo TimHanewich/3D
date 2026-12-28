@@ -1308,6 +1308,9 @@ g.finish('Entry right roof-side closure', M['stucco'])
 # right-hand-garage mirror for walls, fixtures, stairs and hardware alike.
 # Room names are object metadata, not floating text or extra scene collections.
 
+_partition_ends = {}
+
+
 def interior_partition(name, a, b, doors=(), thickness=INTERIOR_WALL_T,
                        floor_z=INTERIOR_FLOOR_Z, ceiling_z=INTERIOR_CEILING_Z,
                        under_stairs=False):
@@ -1359,6 +1362,25 @@ def interior_partition(name, a, b, doors=(), thickness=INTERIOR_WALL_T,
     for low, high in zip(levels[:-1], levels[1:]):
         for l, r in intervals_without_openings(length, openings, low, high):
             solid(g, l, r, -thickness / 2, thickness / 2, low, high)
+    # Fill the missing outer quadrant at shared centerline L joints.
+    if not under_stairs:
+        normal = Vector((-tangent.y, tangent.x, 0))
+        for point, u, sign in ((a, 0, -1), (b, length, 1)):
+            key = tuple(round(v, 6) for v in (*point, floor_z))
+            ends = _partition_ends.setdefault(key, [])
+            for outward, reach, cap in ends:
+                side = normal.dot(outward)
+                if abs(side) < 0.999999:
+                    continue
+                depth = thickness / 2
+                def patch(geo, x0, x1, y0, y1, top):
+                    left, right = sorted((u + sign * x0, u + sign * x1))
+                    near, far = sorted((side * y0, side * y1))
+                    solid(geo, left, right, near, far, floor_z, top)
+                patch(g, 0, reach, 0, depth, min(cap, ceiling_z))
+                patch(base, 0, reach + 0.012, depth, depth + 0.012, floor_z + 0.10)
+                patch(base, reach, reach + 0.012, 0, depth, floor_z + 0.10)
+            ends.append((tangent * sign, thickness / 2, ceiling_z))
     suffix = ' partition with open doorways' if doors else ' solid partition'
     obj = g.finish('Interior | ' + name + suffix, M['int_wall'])
     for l, r in intervals_without_openings(length, openings, floor_z, floor_z + 0.10):
