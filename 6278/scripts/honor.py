@@ -2497,8 +2497,35 @@ def build_second_floor_fixtures():
     for side in (0,1):
         tile_wall('Guest tub end', (tub_x+side*1.55, FRONT+.24), (0,1),
                   (1-2*side,0), .75, z+.52, 6)
-    interior_tube('Upper | bath 2 tub spout', f.p(1.55, 0.38, z + 0.72),
-                  f.p(1.36, 0.38, z + 0.72), 0.018, M['int_steel'])
+    # Cast filler dimensions in mm from the tiled wall.
+    def tap(x,h=0,y=0):
+        return f.p(1.55-x*.001,.38+y*.001,z+.72+h*.001)
+    g = Geometry()
+    for i,(x,h,w,r) in enumerate([(4,0,39,39),(12,0,39,39),(18,0,34,34),
+            (45,1,29,29),(106,3,24,24),(142,2,23,25),(157,0,23,27),
+            (171,-2,22,26),(181,-4,18,22),(187,-5,11,15),(190,-5,1,2)]):
+        k = len(g.vertices)
+        for j in range(48):
+            a = math.tau*j/48
+            g.vertices.append(tuple(tap(x,h+r*math.sin(a),w*math.cos(a))))
+            if i:
+                q,v = k+j,k+(j+1)%48
+                g.faces.append((q-48,q,v,v-48))
+                g.indices.append(0)
+    g.faces.append(tuple(reversed(range(k,k+48))))
+    g.indices.append(0)
+    body = g.finish('Upper | bath 2 tub spout', M['chrome'])
+    for poly in body.data.polygons:
+        poly.use_smooth = True
+    for label,a,b,r,mat in [
+            ('wall flange',tap(-2),tap(8),44,'chrome'),
+            ('outlet collar',tap(157,-18),tap(157,-34),18,'chrome'),
+            ('outlet lip',tap(157,-34),tap(157,-37),17,'chrome'),
+            ('outlet bore',tap(157,-37),tap(157,-37.4),14,'int_dark'),
+            ('diverter seat',tap(147,22),tap(147,30),10,'chrome'),
+            ('diverter stem',tap(147,30),tap(147,45),4,'chrome'),
+            ('pull knob',tap(147,44),tap(147,52),12,'chrome')]:
+        interior_tube('Tub filler | '+label,a,b,r*.001,M[mat],48)
     shower_control('Guest shower', f.p(1.55, .38, z+1.03), -1)
     shower_head('Guest', f.p(1.55, .38, z+1.97))
 
