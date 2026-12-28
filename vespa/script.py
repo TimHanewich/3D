@@ -383,28 +383,78 @@ for d in [-1,1]:
     rod(D(x,-21,0),D(x+d*1.26,-24,3),1.11,tyre)
     plate('Thumb paddle',x+d*1.26,-24,6.7,2.35,4,tyre,2.5,.55)
 D=control_plane
-# Inner glovebox mounts on a steeper plane than the speedometer.
+# Inner leg shield. Local coordinates: rider right, down, relief.
 group('Cockpit | inner leg shield')
 dial_plane=D
-def D(u,v,h=0): return (435-.34*(v+44)-.94*(h+22),-u,197-.94*(v+44)+.34*(h+22))
-loft('Glove box liner',[(152,443,479,28),(162,434,486,48),(186,437,500,55),(214,445,504,54),(236,451,503,52),(264,461,492,42)],paint,.48)
-plate('Glovebox reveal',0,-86,92,45,-23,gap,25)
-plate('Glovebox door',0,-86,90,43,-22.7,paint,24)
-# Inner glovebox and rotary ignition
-loft('Knee pad',[(154,424,461,40),(156,422,468,46),(166,423,469,48),(190,429,473,48),(210,437,477,47),(215,443,480,46),(216,445,480,40)],tyre,.38)
+pebble=mat('Pebbled knee inserts','454347',0,.61,0,1250)
+nt_pad=pebble.node_tree
+nt_pad.nodes.get('Bump').inputs['Distance'].default_value=.00052
+fleck=nt_pad.nodes.new('ShaderNodeValToRGB')
+fleck.color_ramp.elements[0].position=.32; fleck.color_ramp.elements[0].color=(.018,.017,.019,1)
+fleck.color_ramp.elements[1].position=.68; fleck.color_ramp.elements[1].color=(.043,.041,.045,1)
+nt_pad.nodes.get('Noise Texture').inputs['Scale'].default_value=680
+nt_pad.links.new(nt_pad.nodes.get('Noise Texture').outputs[0],fleck.inputs[0]); nt_pad.links.new(fleck.outputs[0],nt_pad.nodes.get('Principled BSDF').inputs['Base Color'])
+loft('Steering column cover',[(121,419,459,18),(130,410,463,25),(143,410,468,26),(154,412,469,24),(156,413,468,23)],paint,.48)
+loft('Head bearing seal',[(154,413,463,23),(155,412,465,23.4),(157,413,466,23),(159,415,463,22)],gap,.48)
+def ease(t):
+    t=max(0,min(1,t)); return t*t*(3-2*t)
+def face(u,v,h=0):
+    # Fluted shoulders flowing into the lid. Form the key well in the skin.
+    r=((u-11)**2+(v-169)**2)**.5
+    crown=9*ease((211-v)/38)*ease((29-abs(u))/13)
+    well=5.6*ease((10.4-r)/3.8)
+    return (421+.304*(v-156)+.0027*u*u-crown+well-h,-u,v)
+# Closed shell; tightly sampled around the switch, broad rolled perimeter.
+xs=[-67,-65,-62]+list(range(-58,-4,2))+[i*.5 for i in range(-8,51)]+list(range(26,60,2))+[62,65,67]
+rows=[]
+for v in [150,152,154,156]+[157+i*.5 for i in range(50)]+list(range(183,293,2))+[295,299,302]:
+    row=[]
+    for u in xs:
+        w=u*(1-.115*ease((173-v)/23)-.09*ease((v-258)/44))
+        roll=13*ease((abs(u)-58)/12)+16*ease((158-v)/9)+18*ease((v-288)/16)
+        row.append(face(w,v,-roll))
+    rows.append(row+[(476+.19*(v-150),y,v) for x,y,v in row[::-1]])
+skin('Inner shield pressing',rows,paint,1)
+# Layers use the same curved skin so the thin reveals stay even at the corners.
+def inset(name,path,cx,cy,a,depth):
+    def layer(f,h): return [face(cx+(x-cx)*f,cy+(y-cy)*f,h) for x,y in path]
+    skin(name,[layer(f,h) for f,h in [(1,-2),(1,depth-.16),(.992,depth),(.95,depth),(.8,depth),(.6,depth),(.4,depth),(.2,depth),(.06,depth)]],a,2)
 for d in (-1,1):
-    line('Panel gap',[(424,d*19,167),(428,d*19,184),(433,d*18,200),(438,d*18,211)],.24,gap)
-loft('Steering column cover',[(124,414,458,21),(130,408,461,22),(139,408,463,19),(156,411,457,16),(170,414,458,15),(176,416,458,15),(178,418,456,14)],paint,.42)
-loft('Column gasket',[(175,416,451,14.5),(177,416,452,15),(178,417,453,14.5)],gap,.4)
-loft('Ignition console',[(177,417,448,15),(178,416,454,15),(188,419,455,19),(195,424,453,18),(198,432,451,16)],paint,.45)
-# Near vertical key switch and recessed latch, independent of the leg-shield rake.
-def D(u,v,h=0): return (434-.08*(v+44)-.91*(h+22),-u,196-.99*(v+44)-.42*(h+22))
-plate('Latch',0,-55,14,6,-18,black,9)
-plate('Latch recess',0,-55,10,3.85,-17.74,gap,1)
-plate('Latch pull',0,-56.45,8,1.5,-16,tyre,2.8)
-for r,h,a in [(7.8,-9,paint),(6.6,-8.6,chrome),(5.65,-8.1,black),(4.1,-7.8,steel)]:
-    skin('Ignition ring',[[D(13+u*r,-44+v*r,t) for u,v in ring()] for t in (-26,h)],a,0,False,.26)
-plate('Ignition tab',13,-44,2.8,7,-5,tyre,4); printD('OFF   ON',13,-39.1,1.14,-7.94,white)
+    path=[(d*x,y) for x,y in [(22,201),(22,190),(23,177),(26,165),(31,160),(39,158),(49,159),(55,164),(57,173),(58,196),(57,202),(54,204),(28,204),(23,204)]]
+    inset('Insert seal',path,40*d,182,gap,.48)
+    inset('Grained insert',[(40*d+(x-40*d)*.964,182+(y-182)*.974) for x,y in path],40*d,182,pebble,.83)
+for f,a,h in [(1,gap,.51),(.986,paint,1.03)]:
+    inset('Glovebox perimeter' if f==1 else 'Glovebox door',[(57*f*u,247+38*f*v) for u,v in ring(.23,96)],0,247,a,h)
+# Turned switch parts are normal to the inclined console.
+lid=[(56.55*x,247+37.7*y) for x,y in ring(.23,128)]
+reveal=[]
+for (x,y),(X,Y) in zip(lid,lid[1:]+lid[:1]):
+    for j in range(16): reveal.append(face(x+(X-x)*j/16,y+(Y-y)*j/16,.81))
+line('Lid shut line',reveal,.36,gap,False,True)
+def D(u,v,h=0): return (416.54-.291*v-.957*h,-11-u,169.9-.957*v+.291*h)
+def disc(n,r,h,a,base):
+    skin(n,[[D(r*x,r*y,t) for x,y in ring(1,64)] for t in (base,h)],a,0,False,.12)
+disc('Lock socket',6.85,-3.58,gap,-10)
+disc('Switch bezel',6.36,-3.04,black,-4)
+disc('Barrel ferrule',3.64,-2.8,steel,-3.3)
+disc('Key barrel',3.14,-2.64,alloy,-3)
+plate('Keyway',0,0,.78,4.58,-2.47,gap,.38)
+for t in [-1.28,-.65,0,.65,1.28]:
+    stroke([(5.54*sin(t),5.54*cos(t)),(5.97*sin(t),5.97*cos(t))],-2.93,.075,white)
+for label,u,v,size,angle in [('OFF',0,4.63,1.16,0),('ON',4.2,2.1,1.13,-1.1),('LOCK',-4.6,.45,1.02,1.47)]:
+    printD(label,u,v,size,-2.91,white)
+    rotation=C.objects[-1].rotation_euler
+    rotation.x=1.2757; rotation.rotate_axis('Z',angle)
+# Folded shopping hook with separate hinge knuckles and seat release.
+def D(u,v,h=0): return (face(u,192-v)[0]-h,-u,192-v)
+for r,h,a in [(10.4,.84,gap),(9.8,1.53,black),(7.27,1.77,gap)]: disc('Hook dish',r,h,a,-2)
+for start,end in [(.49,3.09),(3.2,5.84)]:
+    stroke([(7.93*cos(start+(end-start)*i/40),7.93*sin(start+(end-start)*i/40)) for i in range(41)],4.15,2.08,tyre,'Folding ring')
+rod(D(8,-8,4),D(8,8,4),1.55,steel,'Hinge pin')
+for lo,hi in [(-7.8,-3.8),(-3.55,3.55),(3.8,7.8)]: rod(D(8,lo,4),D(8,hi,4),2.39,black,'Hook hinge')
+for r,h,a in [(3.64,1,gap),(3.1,1.48,black)]:
+    skin('Seat release',[[D(-15+r*x,-2+r*y,t) for x,y in ring()] for t in (-1,h)],a,0,False,.2)
+stroke([(-16.3,-2),(-16,-2.9),(-15.4,-2.9),(-15,-1.1),(-14.1,-1.1),(-13.8,-2)],1.6,.19,white,'Release symbol',True)
 D=dial_plane
 for a in [ink,lcd,tyre]:
     if a!=tyre: a.node_tree.nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.085
@@ -417,7 +467,7 @@ for o in list(S.objects):
         m.transform(o.matrix_world)
         for vert in m.vertices: project(vert.co,front,0,.48)
         emblem=obj('Apron lettering',m); o.hide_render=True; o.hide_viewport=True
-for n,p,target,lens in [('Cockpit',(60,222,-461),D(0,6),73),('Rider',(-275,0,-239),D(0,-1),91),('Instruments',D(0,0,205),D(0,0),102)]:
+for n,p,target,lens in [('Column',(245,-45,117),(423,0,182),45),('Inner shield',(199,135,92),(444,0,222),45),('Cockpit',(60,222,-461),D(0,6),73),('Rider',(-275,0,-239),D(0,-1),91),('Instruments',D(0,0,205),D(0,0),102)]:
     data=b.data.cameras.new(n); cam=obj(n,data); cam.location=V(p); cam.rotation_euler=(V(target)-cam.location).to_track_quat('-Z','Y').to_euler(); data.lens=lens; data.clip_start=.01
 group('Studio')
 backdrop=mat('Warm grey','bdb9b1',0,.72)
