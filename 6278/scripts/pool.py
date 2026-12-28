@@ -495,6 +495,12 @@ profile = [(-0.055, -0.10), (-0.045, -0.055), (-0.020, -0.025),
            (0.020, -0.006), (0.055, 0.0), (COPING_W, 0.0),
            (COPING_W, -0.17), (0.01, -0.17), (-0.035, -0.145)]
 rings = [offset_polygon(OUTLINE, d) for d, z in profile]
+trim_rng = random.Random(SEED + 72)
+
+
+def trim_tone():
+    return trim_rng.choices(range(len(PAVERS)), (1, 2, 3, 3, 3, 2, 1))[0]
+
 geo = Geo()
 for i, a in enumerate(OUTLINE):
     j = (i + 1) % len(OUTLINE)
@@ -506,23 +512,32 @@ for i, a in enumerate(OUTLINE):
         for corner, stop in ((i, FEATURES[-1][1]), (j, FEATURES[0][0])):
             start = [(ring[corner][0], ring[corner][1], z)
                      for ring, (_, z) in zip(rings, profile)]
-            for k in range(2):
+            count = max(1, round(abs(OUTLINE[corner][0] - stop) / 0.75))
+            for k in range(count):
                 ends = []
-                for t in (k / 2 + 0.0006, (k + 1) / 2 - 0.0006):
+                for t in ((k + 0.005) / count, (k + 0.995) / count):
                     ends.append([(x + (stop - x) * t, y, z) for x, y, z in start])
-                geo.loft(*ends)
+                geo.loft(*ends, index=trim_tone())
         continue
-    count = max(1, math.ceil(length / 2.0))
+    # Square intermediate cuts; only the corner units receive a miter.
+    axis = Vector(b) - Vector(a)
+    axis.normalize()
+    left = max((Vector(r[i]) - Vector(a)).dot(axis) for r in rings)
+    right = min((Vector(r[j]) - Vector(a)).dot(axis) for r in rings)
+    count = max(1, round((right - left) / 0.75))
     for k in range(count):
-        t0 = k / count + 0.002 / length
-        t1 = (k + 1) / count - 0.002 / length
         ends = []
-        for t in (t0, t1):
-            ends.append([(ring[i][0] * (1 - t) + ring[j][0] * t,
-                          ring[i][1] * (1 - t) + ring[j][1] * t, z)
-                         for ring, (d, z) in zip(rings, profile)])
-        geo.loft(ends[0], ends[1])
-geo.finish('mitered single bullnose coping stones', M['coping'], 'Deck and coping')
+        for cut, gap in ((k, 0.004), (k + 1, -0.004)):
+            section = []
+            for ring, (_, z) in zip(rings, profile):
+                point = Vector(ring[i if cut == 0 else j])
+                if 0 < cut < count:
+                    u = left + (right - left) * cut / count
+                    point += axis * (u - (point - Vector(a)).dot(axis))
+                section.append((*(point + axis * gap), z))
+            ends.append(section)
+        geo.loft(ends[0], ends[1], trim_tone())
+geo.finish('Glacier | mitered single bullnose coping stones', PAVERS, 'Deck and coping', 0.006)
 
 
 # ------------------------------- paver terrace --------------------------------
@@ -596,13 +611,21 @@ for index, (a, b, height) in enumerate(FEATURES):
     tile_strip('feature right ceramic %d' % index, (b, 30), (b, 27),
                -0.17, height - 0.13, 'Waterfall feature')
     g = Geo()
-    n = math.ceil((b - a) / 2.0)
-    for k in range(n):
-        x0, x1 = a + (b - a) * k / n, a + (b - a) * (k + 1) / n
-        g.box(x0 + 0.003, 26.94, height - 0.13,
-              x1 - 0.003, 30.045, height)
-    g.finish('light stone cap at +%d inches' % round(height * 12), M['coping'],
-             'Waterfall feature', 0.028)
+    # Four 9-inch courses. Retain the original front and rear cap overhangs.
+    limits = (26.94, 27.75, 28.5, 29.25, 30.045)
+    for ya, yb in zip(limits, limits[1:]):
+        lengths = [6, 9, 12] * 2 if b - a == 4.5 else [6, 9, 12] * 3 + [6, 9]
+        trim_rng.shuffle(lengths)
+        x = a
+        for inches in lengths:
+            end = x + inches / 12
+            g.box(x + 0.005, ya + 0.005, height - 0.13,
+                  end - 0.005, yb - 0.005, height, trim_tone())
+            x = end
+        assert abs(x - b) < 1e-6
+    cap = g.finish('Glacier | waterfall cap at +%d inches' % round(height * 12),
+                   PAVERS, 'Waterfall feature', 0.019)
+    cap.modifiers[0].segments = 4
 box('36 inch sheer descent dark outlet', (16.5, 26.975, 0.72), (19.5, 27.035, 0.79),
     M['black'], 'Waterfall feature')
 box('36 inch spillway lip', (16.5, 26.90, 0.715), (19.5, 27.04, 0.733),
