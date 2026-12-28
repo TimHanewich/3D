@@ -45,7 +45,7 @@ from mathutils import Matrix, Vector
 COLLECTION_NAME = 'HONOR_ENVIRONMENT'
 OWNER = 'honor_environment_generated'
 SEED = 1047
-NEIGHBOR_LOTS_EACH_SIDE = 4
+NEIGHBOR_LOTS_EACH_SIDE = 20
 LOT_WIDTH = 16.0                 # estimated frontage; not a legal boundary
 FRONT_SETBACK = 7.0              # garage face to lot-side road edge
 ROAD_WIDTH = 7.2
@@ -74,7 +74,7 @@ VEGETATION_MULTIPLIER = 1.0       # 0.5 for a lighter scene; 1.5 for denser wood
 BUILD_DRIVEWAY = True            # inferred connection, not a supplied paving plan
 BUILD_ENTRY_WALK = True
 BUILD_OPPOSITE_SIDEWALK = True   # sidewalk visible in aerial, but no houses
-OPPOSITE_LOT_DEPTH = 38.0        # far road edge to back of grassy lots; inferred
+OPPOSITE_LOT_DEPTH = 350.0        # far road edge to back of grassy lots; inferred
 OPPOSITE_LAWN_RELIEF = 0.10      # subtle rear-lawn undulation; frontage stays flat
 BUILD_SMALL_STREET_DETAILS = True
 GROUND_GRID = 2.5
@@ -204,7 +204,10 @@ def in_corridor(x, y, margin=0.0):
 
 def road_edge(x):
     # Smooth parabolic approximation to the shallow curve in the aerial.
-    return FRONT - FRONT_SETBACK - (x - CX) ** 2 / (2 * ROAD_RADIUS)
+    # Continue along the tangent beyond the original frontage.
+    distance = abs(x - CX)
+    arc = min(distance, 81.0)
+    return FRONT - FRONT_SETBACK - arc * (distance - 0.5 * arc) / ROAD_RADIUS
 
 
 def preserve_edge(x):
