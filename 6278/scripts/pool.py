@@ -4,7 +4,7 @@ RUN: Run the house script first, then run this file in Blender's Text Editor.
 This file NEVER imports, executes, edits, deletes or recolors the house. It only
 replaces its own HONOR_POOL collection when rerun. No cameras, lights, ground
 plane, landscaping, simulations or external textures are added.
-Procedural Glacier concrete on the deck; flat Principled colors elsewhere.
+Procedural Glacier concrete and Lapis Blue waterline; flat Principled colors elsewhere.
 Sets scene-wide Standard/sRGB color management; no companion script required.
 Cage structure is retained without screen sheets by default.
 Appearance varies with lighting. All surface materials use lit Principled shaders.
@@ -460,6 +460,70 @@ geo.prism([(6, 24, seat_z), (9, 27, seat_z), (6, 27, seat_z)],
 geo.finish('triangular shallow corner bench', M['pebble'], 'Basin', 0.018)
 
 
+def lapis_glaze():
+    # NPT Gneiss Lapis Blue: directional dark seams under a mottled glossy glaze.
+    mat = material('Gneiss | Lapis Blue waterline', (0.21, 0.30, 0.46))
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes['Principled BSDF']
+    bsdf.inputs['Roughness'].default_value = 0.29
+    bsdf.inputs['Coat Weight'].default_value = 0.24
+    bsdf.inputs['Coat Roughness'].default_value = 0.19
+    uv = nodes.new('ShaderNodeTexCoord')
+    uv.location = (-1450, 200)
+
+    def mineral(stretch, scale, distortion, y):
+        mapping = nodes.new('ShaderNodeVectorMath')
+        mapping.operation = 'MULTIPLY'
+        mapping.location = (-1230, y)
+        mapping.inputs[1].default_value = (1, stretch, 1)
+        links.new(uv.outputs['UV'], mapping.inputs[0])
+        tex = nodes.new('ShaderNodeTexNoise')
+        tex.location = (-1020, y)
+        tex.inputs['Scale'].default_value = scale
+        tex.inputs['Detail'].default_value = 6
+        tex.inputs['Roughness'].default_value = 0.66
+        tex.inputs['Distortion'].default_value = distortion
+        links.new(mapping.outputs[0], tex.inputs['Vector'])
+        return tex.outputs['Fac']
+
+    def palette(source, stops, y):
+        r = nodes.new('ShaderNodeValToRGB')
+        r.location = (-760, y)
+        links.new(source, r.inputs[0])
+        elements = r.color_ramp.elements
+        elements.remove(elements[1])
+        for i, (pos, rgb) in enumerate(stops):
+            e = elements.new(pos) if i else elements[0]
+            e.position = pos
+            e.color = color(tuple(v / 255 for v in rgb))
+        return r.outputs[0]
+
+    veins = mineral(6.5, 1.15, 0.32, 500)
+    flecks = mineral(1.25, 15.0, 0.70, 0)
+    matrix = palette(flecks, [(0.28, (31, 46, 76)), (0.46, (57, 80, 122)),
+                              (0.57, (77, 104, 151)), (0.68, (131, 156, 196))], 0)
+    bands = palette(veins, [(0.30, (255, 255, 255)), (0.49, (233, 237, 245)),
+                            (0.57, (200, 210, 227)), (0.605, (128, 143, 158)),
+                            (0.67, (105, 121, 140))], 500)
+    blend = nodes.new('ShaderNodeMixRGB')
+    blend.location = (-410, 380)
+    blend.blend_type = 'MULTIPLY'
+    blend.inputs[0].default_value = 1.0
+    links.new(matrix, blend.inputs[1])
+    links.new(bands, blend.inputs[2])
+    links.new(blend.outputs[0], bsdf.inputs['Base Color'])
+    bump = nodes.new('ShaderNodeBump')
+    bump.location = (-400, -100)
+    bump.inputs['Strength'].default_value = 0.18
+    bump.inputs['Distance'].default_value = 0.00025
+    links.new(flecks, bump.inputs['Height'])
+    links.new(bump.outputs[0], bsdf.inputs['Normal'])
+    return mat
+
+
+LAPIS = lapis_glaze()
+
+
 def tile_strip(name, a, b, low, high, group='Basin'):
     a, b = Vector((a[0], a[1], 0)), Vector((b[0], b[1], 0))
     axis = (b - a).normalized()
@@ -478,10 +542,26 @@ def tile_strip(name, a, b, low, high, group='Basin'):
             if end - u > 0.01 and top - z > 0.01:
                 g.prism([(p.x, p.y, z + 0.005), (q.x, q.y, z + 0.005),
                          (q.x, q.y, top - 0.005), (p.x, p.y, top - 0.005)],
-                        -inside * 0.018, rng.randrange(len(TILES)))
+                        -inside * 0.018)
             z = top
         u = end
-    return g.finish(name, TILES, group)
+    obj = g.finish(name, LAPIS, group, bevel=0.0035)
+    mesh = obj.data
+    uv = mesh.uv_layers.new(name='Lapis grain')
+    # Project in wall-local feet so the veins wrap the eased edges. Sample a
+    # different patch of stone on each tile, with occasional quarter turns.
+    patches = {}
+    for poly in mesh.polygons:
+        tile = math.floor((poly.center / FT - a).dot(axis) * 2)
+        if tile not in patches:
+            angle = rng.uniform(0.45, 0.83) + rng.choice((0, 0, 0, math.pi / 2))
+            patches[tile] = (math.cos(angle), math.sin(angle), rng.random() * 40, rng.random() * 40)
+        c, s, du, dv = patches[tile]
+        for loop in poly.loop_indices:
+            p = mesh.vertices[mesh.loops[loop].vertex_index].co / FT - a
+            x, z = p.dot(axis) * 2 - tile, (p.z - low) * 2
+            uv.data[loop].uv = (du + c * x - s * z, dv + s * x + c * z)
+    return obj
 
 
 for i, a in enumerate(OUTLINE):
