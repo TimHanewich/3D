@@ -2,7 +2,7 @@
 
 RUN: Run the house script first, then run this file in Blender's Text Editor.
 This file NEVER imports, executes, edits, deletes or recolors the house. It only
-replaces its own HONOR_POOL collection when rerun. No cameras, lights, ground
+replaces its own HONOR_POOL collection when rerun. One adjustable bench light; no cameras, ground
 plane, landscaping, simulations or external textures are added.
 Procedural Glacier concrete and Lapis Blue waterline; flat Principled colors elsewhere.
 Sets scene-wide Standard/sRGB color management; no companion script required.
@@ -49,6 +49,9 @@ BUILD_CHILD_BARRIER = False       # Child barrier omitted at user's request
 BUILD_EQUIPMENT = True
 BUILD_WATER = False  # Omit opaque water volume so basin, steps and benches stay visible.
 BUILD_WATERFALL = True
+POOL_LIGHT_POWER = 48.0          # Blender radiant watts, not fixture rating; 0 = off
+POOL_LIGHT_RGB = (0.35, 0.82, 1.0)
+BENCH_CENTER_Y = (15.0 + 27.0) / 2
 
 COLLECTION_NAME = 'HONOR_POOL'
 OWNER = 'honor_pool_generated'
@@ -130,6 +133,8 @@ if old is not None:
         bpy.data.objects.remove(obj, do_unlink=True)
         if isinstance(data, bpy.types.Mesh) and data.users == 0:
             bpy.data.meshes.remove(data)
+        elif isinstance(data, bpy.types.Light) and data.users == 0 and data.get(OWNER):
+            bpy.data.lights.remove(data)
     for group in reversed(groups):
         bpy.data.collections.remove(group)
 for mat in list(bpy.data.materials):
@@ -198,7 +203,7 @@ M = {
     'black': material('dark openings and rubber', (0.075, 0.085, 0.09), 0.7),
     'pvc': material('ivory fittings and PVC', (0.83, 0.85, 0.83), 0.4),
     'steel': material('stainless fitting rims', (0.67, 0.70, 0.71), 0.24, metallic=0.8),
-    'lens': material('unlit pool fixture lens', (0.50, 0.70, 0.76), 0.15),
+    'lens': material('pool fixture lens', (0.50, 0.70, 0.76), 0.15),
     'equipment': material('graphite pool equipment', (0.29, 0.31, 0.31), 0.56),
     'filter': material('cartridge filter housing', (0.69, 0.68, 0.60), 0.55),
     'foam': material('subtle waterfall aeration', (0.81, 0.93, 0.95), 0.33),
@@ -717,7 +722,7 @@ box('36 inch spillway lip', (16.5, 26.90, 0.715), (19.5, 27.04, 0.733),
     M['steel'], 'Waterfall feature')
 
 
-# ----------------------- fittings (no Blender lights) -------------------------
+# ----------------------- fittings and bench lighting -------------------------
 for i, (x, y, nx, ny) in enumerate(((17, 15, 0, 1), (26, 15, 0, 1),
                                    (10, 27, 0, -1), (26, 27, 0, -1))):
     z = WATER_Z - 1.2
@@ -731,22 +736,42 @@ for i, (x, y, nx, ny) in enumerate(((17, 15, 0, 1), (26, 15, 0, 1),
 # Plan symbol sits on the bench front. Mounting height is inferred.
 light_z = seat_z - 0.9
 g = Geo()
-cylinder(g, (28.5, 21, light_z), (28.44, 21, light_z), 0.105)
-g.finish('24W nicheless fixture rim - unlit', M['steel'], 'Equipment and fittings')
+cylinder(g, (28.5, BENCH_CENTER_Y, light_z), (28.44, BENCH_CENTER_Y, light_z), 0.105)
+g.finish('24W nicheless fixture rim', M['steel'], 'Equipment and fittings')
 g = Geo()
-cylinder(g, (28.44, 21, light_z), (28.432, 21, light_z), 0.082)
-g.finish('nicheless color light lens - unlit', M['lens'], 'Equipment and fittings')
+cylinder(g, (28.44, BENCH_CENTER_Y, light_z), (28.432, BENCH_CENTER_Y, light_z), 0.082)
+g.finish('nicheless color light lens', M['lens'], 'Equipment and fittings')
+if POOL_LIGHT_POWER > 0:
+    lens_shader = M['lens'].node_tree.nodes['Principled BSDF']
+    lens_shader.inputs['Emission Color'].default_value = (*POOL_LIGHT_RGB, 1.0)
+    lens_shader.inputs['Emission Strength'].default_value = 0.65 * POOL_LIGHT_POWER
+    # Start just clear of the lens, aimed down the pool toward the shallow floor.
+    lamp = bpy.data.lights.new('Pool | bench wash', 'SPOT')
+    lamp[OWNER] = True
+    lamp.energy = POOL_LIGHT_POWER
+    lamp.color = POOL_LIGHT_RGB
+    lamp.spot_size = math.radians(132)
+    lamp.spot_blend = 0.86
+    lamp.shadow_soft_size = 0.021
+    fixture = bpy.data.objects.new(lamp.name, lamp)
+    fixture[OWNER] = True
+    GROUPS['Equipment and fittings'].objects.link(fixture)
+    origin = Vector((28.35, BENCH_CENTER_Y, light_z))
+    aim = Vector((12, BENCH_CENTER_Y, floor_z(12))) - origin
+    fixture.matrix_world = ANCHOR @ Matrix.Translation(origin * FT) @ aim.to_track_quat('-Z', 'Y').to_matrix().to_4x4()
+
 # One main drain, following the sloped floor rather than floating above it.
 g = Geo()
 # Approximate the rectangular symbol; the actual cover is not specified.
-x0, y0, size, drain_length = 24.45, 19.1, 0.75, 3.0
+x0, size, drain_length = 24.45, 0.75, 3.0
+y0 = BENCH_CENTER_Y - drain_length / 2
 g.prism([(x0, y0, floor_z(x0) + 0.035), (x0 + size, y0, floor_z(x0 + size) + 0.035),
          (x0 + size, y0 + drain_length, floor_z(x0 + size) + 0.035),
          (x0, y0 + drain_length, floor_z(x0) + 0.035)], (0, 0, -0.025))
 g.finish('single main drain cover', M['pvc'], 'Equipment and fittings')
 g = Geo()
 for i in range(8):
-    y = y0 + (i + 0.5) * drain_length / 8
+    y = y0 + (i + 0.5) * drain_length / 8 - 0.011
     g.face([(x0 + 0.06, y, floor_z(x0 + 0.06) + 0.038),
             (x0 + size - 0.06, y, floor_z(x0 + size - 0.06) + 0.038),
             (x0 + size - 0.06, y + 0.022, floor_z(x0 + size - 0.06) + 0.038),
@@ -868,43 +893,52 @@ def screen_quad(geo, points):
     geo.face(points)
 
 
-def screened_wall(name, a, b, door=None, tiers=()):
+def divisions(start, end, count):
+    return [start + (end - start) * k / count for k in range(count + 1)]
+
+
+def screened_wall(name, a, b, stations, door=None, tiers=()):
     a, b = Vector(a), Vector(b)
     axis = (b - a).normalized()
-    length = (b - a).length
-    cuts = {0.0, length}
-    for i in range(1, math.ceil(length / 5.5)):
-        cuts.add(length * i / math.ceil(length / 5.5))
-    if door:
-        d0, d1 = door
-        cuts = {v for v in cuts if not d0 < v < d1}
-        cuts.update((d0, d1))
-    # Rear screen sits on the caps. Place each transition post just on
-    # the lower side so its entire cross section clears the higher cap.
-    for left, right, height in tiers:
-        cuts.update((left, right))
+    # Main posts carry rafters. Door jambs stop at the header; changes in
+    # cap height need only a short return below the uninterrupted chair rail.
     def base(u):
         return next((h for x0, x1, h in tiers if x0 < u < x1), 0.0)
-    cuts = sorted(cuts)
     frame, mesh = Geo(), Geo()
     def p(u, z):
         q = a + axis * u
         return (q.x, q.y, z)
-    for u in cuts:
-        lo, hi = base(u - 0.01), base(u + 0.01)
-        post = u + (0.07 if lo > hi else -0.07 if hi > lo else 0.0)
-        bar(frame, p(post, min(lo, hi)), p(post, CAGE_EAVE), 0.14, 0.14)
-    bar(frame, p(0, CAGE_EAVE), p(length, CAGE_EAVE), 0.16, 0.16)
-    for u0, u1 in zip(cuts[:-1], cuts[1:]):
-        is_door = door and abs(u0 - door[0]) < 1e-6 and abs(u1 - door[1]) < 1e-6
-        sill = base((u0 + u1) / 2)
-        levels = [sill + 0.08, 3.2, CAGE_EAVE - 0.08] if not is_door else [7.0, CAGE_EAVE - 0.08]
-        for low, high in zip(levels[:-1], levels[1:]):
-            screen_quad(mesh, [p(u0 + 0.065, low), p(u1 - 0.065, low),
-                               p(u1 - 0.065, high), p(u0 + 0.065, high)])
-        for z in ([sill + 0.0425, 3.2] if not is_door else [7.0]):
-            bar(frame, p(u0, z), p(u1, z), 0.085, 0.085)
-        if is_door:
+    for u in stations:
+        if name != 'rear wall' and u == stations[-1]:
+            continue  # shared corner post belongs to rear wall
+        bar(frame, p(u, base(u)), p(u, CAGE_EAVE), 0.14, 0.14)
+    for u0, u1 in zip(stations, stations[1:]):
+        has_door = door and u0 <= door[0] and door[1] <= u1 + 1e-6
+        header = 7.0 if has_door else 3.2
+        screen_quad(mesh, [p(u0, header), p(u1, header), p(u1, CAGE_EAVE), p(u0, CAGE_EAVE)])
+        if has_door:
+            bar(frame, p(u0, header), p(u1, header), 0.11, 0.11)
+            for u in door:
+                if u0 + 0.01 < u < u1 - 0.01:
+                    bar(frame, p(u, 0), p(u, header), 0.11, 0.11)
+        spans = [(u0, door[0]), (door[1], u1)] if has_door else [(u0, u1)]
+        for lo, hi in spans:
+            if hi - lo < 0.01:
+                continue
+            bar(frame, p(lo, 3.2), p(hi, 3.2), 0.085, 0.085)
+            if has_door:
+                screen_quad(mesh, [p(lo, 3.2), p(hi, 3.2), p(hi, header), p(lo, header)])
+            steps = sorted({v for x, y, h in tiers for v in (x, y) if lo < v < hi})
+            for u in steps:
+                low, high = base(u - 0.01), base(u + 0.01)
+                post = u + (0.043 if low > high else -0.043)
+                bar(frame, p(post, min(low, high)), p(post, max(low, high) + 0.085), 0.085, 0.085)
+            for l, r in zip([lo] + steps, steps + [hi]):
+                sill = base((l + r) / 2) + 0.0425
+                bar(frame, p(l, sill), p(r, sill), 0.085, 0.085)
+                screen_quad(mesh, [p(l, sill), p(r, sill), p(r, 3.2), p(l, 3.2)])
+        if has_door:
+            u0, u1 = door
             # Closed physical screen door with latch and lower kick plate.
             for u in (u0 + 0.08, u1 - 0.08):
                 bar(frame, p(u, 0.10), p(u, 6.93), 0.08, 0.08)
@@ -920,17 +954,30 @@ def screened_wall(name, a, b, door=None, tiers=()):
 
 
 if BUILD_SCREEN_ENCLOSURE:
-    screened_wall('left side', (0, 0), (0, 30), (1.0, 4.0))
+    # Share one grid among posts, pitched panels and the two legs of the
+    # crown. The re-entrant corner is fixed by the house fascia clearance.
+    roof_x = LANAI_X - (0.26 + 0.05) / FT - 0.08
     wall_start = LANAI_Y + (0.25 + 0.0525) / FT + 0.08
-    screened_wall('right side', (33, wall_start), (33, 30), (0.0, 3.0))
-    screened_wall('rear wall', (0, 30), (33, 30), tiers=FEATURES)
+    inset = CAGE_INSET
+    # The short lanai returns absorb the difference in pitch at the notch.
+    # Exactly five 6.6 ft bays across the back and five 6 ft bays on the left.
+    xs = divisions(0, DECK_W, 5)
+    ys = divisions(0, DECK_D, 5)
+    bend_x, bend_y = xs[2], ys[2]
+    screened_wall('left side', (0, 0), (0, DECK_D), ys, (1.0, 4.0))
+    # Keep the full 36-inch opening. The small fascia setback is taken up
+    # above the header; the rest of the right wall has three equal bays.
+    right = [0.0] + divisions(3.0, DECK_D - wall_start, 3)
+    screened_wall('right side', (DECK_W, wall_start), (DECK_W, DECK_D), right, (0.0, 3.0))
+    screened_wall('rear wall', (0, DECK_D), (DECK_W, DECK_D), xs, tiers=FEATURES)
     # Close the existing open lanai flank with added screen infill only.
     # No house column, slab, soffit or roof is edited or duplicated.
     flank_frame, flank_mesh = Geo(), Geo()
     flank_top = (3.025 - 0.18) / FT
-    for ya, yb in ((0.0, LANAI_Y / 2), (LANAI_Y / 2, wall_start)):
-        for y in (ya, yb):
-            bar(flank_frame, (33, y, 0), (33, y, flank_top), 0.10, 0.10)
+    flank = divisions(0, wall_start, 2)
+    for y in flank[:-1]:
+        bar(flank_frame, (33, y, 0), (33, y, flank_top), 0.10, 0.10)
+    for ya, yb in zip(flank, flank[1:]):
         for z in (0.08, 3.2, flank_top - 0.04):
             bar(flank_frame, (33, ya, z), (33, yb, z), 0.075, 0.075)
         screen_quad(flank_mesh, [(33, ya + 0.05, 0.10), (33, yb - 0.05, 0.10),
@@ -938,49 +985,45 @@ if BUILD_SCREEN_ENCLOSURE:
                                  (33, ya + 0.05, flank_top - 0.05)])
     flank_frame.finish('added lanai flank screen frame', M['bronze'], 'Screen enclosure')
     flank_mesh.finish('added lanai flank screen mesh', M['screen'], 'Screen enclosure', uv=True)
-    # L-shaped roof avoids the existing lanai roof: no duplicate roof over it.
-    # honor.py's shed roof projects beyond the slab by 26 cm / 25 cm.
-    # Meet the outside of the trim instead of running through the roof.
-    roof_x = LANAI_X - (0.26 + 0.05) / FT - 0.08
-    roof_y = wall_start
-    edge = [(0, 0), (roof_x, 0), (roof_x, roof_y),
-            (33, roof_y), (33, 30), (0, 30)]
-    inner = offset_polygon(edge, -CAGE_INSET)
+    # Only hips and the valley run diagonally. All common rafters continue
+    # straight across the crown, with no doubled rails along shared edges.
     frame, mesh = Geo(), Geo()
-    for i, a in enumerate(edge):
-        j = (i + 1) % len(edge)
-        b, ia, ib = edge[j], inner[i], inner[j]
-        # Follow the sloping lanai rake up to the house wall.
-        rake_top = (3.19 + (LANAI_Y * FT + 0.25) * 0.28 - 0.04 - 0.18) / FT
-        za = rake_top if i == 1 else CAGE_EAVE
-        zb = rake_top if j == 1 else CAGE_EAVE
-        bar(frame, (*a, za), (*b, zb), 0.16, 0.16)
-        bar(frame, (*ia, CAGE_EAVE + CAGE_RISE), (*ib, CAGE_EAVE + CAGE_RISE), 0.15, 0.15)
-        n = max(1, math.ceil(math.dist(a, b) / 5.5))
-        for k in range(n + 1):
-            t = k / n
-            p = (a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, za * (1 - t) + zb * t)
-            q = (ia[0] * (1 - t) + ib[0] * t, ia[1] * (1 - t) + ib[1] * t, CAGE_EAVE + CAGE_RISE)
-            bar(frame, p, q, 0.12, 0.12)
-            if k:
-                screen_quad(mesh, [previous_p, p, q, previous_q])
-            previous_p, previous_q = p, q
-    # Horizontal L-shaped crown, divided into framed screen panels.
-    for x0, y0, x1, y1 in ((3, 3, roof_x - 3, 27),
-                           (roof_x - 3, roof_y + 3, 30, 27)):
-        nx, ny = math.ceil((x1 - x0) / 5.5), math.ceil((y1 - y0) / 5.5)
-        z = CAGE_EAVE + CAGE_RISE
-        for i in range(nx + 1):
-            x = x0 + (x1 - x0) * i / nx
-            bar(frame, (x, y0, z), (x, y1, z), 0.12, 0.12)
-        for j in range(ny + 1):
-            y = y0 + (y1 - y0) * j / ny
-            bar(frame, (x0, y, z), (x1, y, z), 0.12, 0.12)
-        for j in range(ny):
-            for i in range(nx):
-                a, b = x0 + (x1 - x0) * i / nx, x0 + (x1 - x0) * (i + 1) / nx
-                c, d = y0 + (y1 - y0) * j / ny, y0 + (y1 - y0) * (j + 1) / ny
-                screen_quad(mesh, [(a, c, z), (b, c, z), (b, d, z), (a, d, z)])
+    z = CAGE_EAVE + CAGE_RISE
+    rake = (3.19 + (LANAI_Y * FT + 0.25) * 0.28 - 0.04 - 0.18) / FT
+    W, D, h = DECK_W, DECK_D, CAGE_EAVE
+    X = [inset] + xs[1:-1] + [W - inset]
+    Y = [inset] + ys[1:-1] + [D - inset]
+    outer = [(0, 0, h), (roof_x, 0, rake), (roof_x, wall_start, h),
+             (W, wall_start, h), (W, D, h), (0, D, h)]
+    crown = [(inset, inset, z), (bend_x, inset, z), (bend_x, bend_y, z),
+             (W - inset, bend_y, z), (W - inset, D - inset, z), (inset, D - inset, z)]
+    stations = [X[1:2], Y[1:2], X[3:-1], Y[3:-1], X[-2:0:-1], Y[-2:0:-1]]
+    for i, cuts in enumerate(stations):
+        j = (i + 1) % len(outer)
+        a, b, c, d = outer[i], outer[j], crown[i], crown[j]
+        bar(frame, a, b, 0.16, 0.16)
+        bar(frame, c, d, 0.15, 0.15)
+        bar(frame, a, c, 0.15, 0.15)
+        dim = i % 2
+        def at(start, end, value):
+            t = (value - start[dim]) / (end[dim] - start[dim])
+            return Vector(start).lerp(Vector(end), t)
+        prev, inner = a, c
+        for value in cuts:
+            eave_cut = wall_start + right[ys.index(value) - 1] if i == 3 else value
+            e, f = at(a, b, eave_cut), at(c, d, value)
+            bar(frame, e, f, 0.14, 0.12)
+            screen_quad(mesh, [prev, e, f, inner])
+            prev, inner = e, f
+        screen_quad(mesh, [prev, b, d, inner])
+    for x in X[1:-1]:
+        bar(frame, (x, inset if x < bend_x else bend_y, z), (x, D - inset, z), 0.18, 0.12)
+    for y in Y[1:-1]:
+        bar(frame, (inset, y, z), (bend_x if y <= bend_y else W - inset, y, z), 0.10, 0.10)
+    for x0, x1 in zip(X, X[1:]):
+        for y0, y1 in zip(Y, Y[1:]):
+            if x0 < bend_x or y0 >= bend_y:
+                screen_quad(mesh, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)])
     frame.finish('L shaped mansard roof framing', M['bronze'], 'Screen enclosure')
     mesh.finish('mansard roof open screen panels', M['screen'], 'Screen enclosure', uv=True)
 
