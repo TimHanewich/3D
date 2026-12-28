@@ -813,7 +813,7 @@ def window(f, op, slider=False):
             u = a + (b - a) * i / 3
             f.solid(g, u - 0.04, u + 0.04, -0.07, 0.006, z, t)
         f.solid(g, a, b, -0.07, -0.005, z + op['h'] * 0.48, z + op['h'] * 0.48 + 0.04)
-    elif op['h'] > 1.1:
+    elif op['h'] > 1.1 and op['name'] != 'stairwell side':
         meeting = z + op['h'] * 0.48
         f.solid(g, a, b, -0.078, 0.0, meeting - 0.027, meeting + 0.027)
         # FH-1: divided upper sash over a comparatively plain lower sash.
@@ -1148,7 +1148,7 @@ wall(front_upper, UPPER_FLOOR, UPPER_EAVE,
 wall(Facade('Upper left', (0, FRONT), (0, 1), (-1, 0), BACK - FRONT), UPPER_FLOOR, UPPER_EAVE,
      [opening('bedroom 3 side', 5.74, 0.94, 4.23, 1.68)], lap=True)
 wall(Facade('Upper right', (W, FRONT), (0, 1), (1, 0), BACK - FRONT), UPPER_FLOOR, UPPER_EAVE,
-     [opening('stairwell side', 3.29, 0.87, 4.23, 1.68),
+     [opening('stairwell side', 3.29, 0.87, 3.4676, 1.68),
       opening('master bedroom side window', MASTER_SIDE_WINDOW_Y - FRONT,
               MASTER_SIDE_WINDOW_WIDTH, MASTER_SIDE_WINDOW_SILL_Z,
               MASTER_SIDE_WINDOW_HEIGHT)], lap=True)
