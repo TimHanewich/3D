@@ -4,7 +4,7 @@ RUN: Run the house script first, then run this file in Blender's Text Editor.
 This file NEVER imports, executes, edits, deletes or recolors the house. It only
 replaces its own HONOR_POOL collection when rerun. No cameras, lights, ground
 plane, landscaping, simulations or external textures are added.
-Flat-color Principled materials only, including opaque water.
+Procedural Glacier concrete on the deck; flat Principled colors elsewhere.
 Sets scene-wide Standard/sRGB color management; no companion script required.
 Cage structure is retained without screen sheets by default.
 Appearance varies with lighting. All surface materials use lit Principled shaders.
@@ -203,8 +203,57 @@ M = {
     'filter': material('cartridge filter housing', (0.69, 0.68, 0.60), 0.55),
     'foam': material('subtle waterfall aeration', (0.81, 0.93, 0.95), 0.33),
 }
-PAVERS = [material('ivory paver tone %02d' % i, (0.875 * f, 0.86 * f, 0.825 * f), 0.72, 0.0008)
-          for i, f in enumerate((0.96, 0.978, 0.99, 1.0, 1.014, 1.025))]
+
+
+def glacier(i, shade):
+    mat = material('Glacier | Mega Olde Towne %02d' % i, (shade, shade, shade - 0.01))
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes['Principled BSDF']
+    bsdf.inputs['Roughness'].default_value = 0.84
+    coord = nodes.new('ShaderNodeTexCoord')
+    coord.location = (-1150, 0)
+
+    def noise(scale, detail, y):
+        n = nodes.new('ShaderNodeTexNoise')
+        n.location = (-920, y)
+        n.noise_dimensions = '4D'
+        n.inputs['W'].default_value = i * 5.17
+        n.inputs['Scale'].default_value = scale
+        n.inputs['Detail'].default_value = detail
+        n.inputs['Roughness'].default_value = 0.64
+        links.new(coord.outputs['Object'], n.inputs['Vector'])
+        return n.outputs['Fac']
+
+    def ramp(source, low, high, y):
+        r = nodes.new('ShaderNodeValToRGB')
+        r.location = (-650, y)
+        links.new(source, r.inputs[0])
+        for e, (pos, rgb) in zip(r.color_ramp.elements, (low, high)):
+            e.position, e.color = pos, color(rgb)
+        return r.outputs[0]
+
+    cloud = noise(5.3, 5, 450)
+    grit = noise(265, 2, 0)
+    base = ramp(cloud, (0.34, (shade - 0.145, shade - 0.14, shade - 0.13)),
+                (0.66, (shade + 0.16, shade + 0.15, shade + 0.13)), 450)
+    aggregate = ramp(grit, (0.30, (0.40,) * 3), (0.70, (0.97,) * 3), 0)
+    mix = nodes.new('ShaderNodeMixRGB')
+    mix.location = (-315, 425)
+    mix.blend_type = 'OVERLAY'
+    mix.inputs[0].default_value = 0.87
+    links.new(base, mix.inputs[1])
+    links.new(aggregate, mix.inputs[2])
+    links.new(mix.outputs[0], bsdf.inputs['Base Color'])
+    bump = nodes.new('ShaderNodeBump')
+    bump.location = (-305, -80)
+    bump.inputs['Strength'].default_value = 0.46
+    bump.inputs['Distance'].default_value = 0.0014
+    links.new(grit, bump.inputs['Height'])
+    links.new(bump.outputs[0], bsdf.inputs['Normal'])
+    return mat
+
+
+PAVERS = [glacier(i, shade) for i, shade in enumerate((0.47, 0.51, 0.54, 0.56, 0.59, 0.62, 0.66))]
 TILES = [material('blue waterline ceramic %02d' % i, (0.16 * f, 0.30 * f, 0.405 * f), 0.28, 0.00025)
          for i, f in enumerate((0.85, 0.94, 1.0, 1.06, 1.13))]
 
@@ -494,19 +543,39 @@ def deck_regions(rect):
 
 geo = Geo()
 for x0, y0, x1, y1 in deck_regions((0, 0, DECK_W, DECK_D)):
-    geo.box(x0, y0, -0.34, x1, y1, -0.14)
+    geo.box(x0, y0, -0.34, x1, y1, -0.203)
 geo.finish('deck bed with open basin and lanai cutouts', M['joint'], 'Deck and coping')
-geo = Geo()
+
+# Tremron PV21330: 9 inch courses, shuffled 6/9/12 inch lengths, 60 mm thick.
+# Alternate the starter cuts to break up aligned cross joints.
+geo, sand = Geo(), Geo()
 rng = random.Random(SEED)
-for row in range(int(DECK_D)):
-    x = -1.0 if row % 2 else 0.0
-    while x < DECK_W:
-        rect = (max(0, x), float(row), min(DECK_W, x + 2), float(row + 1))
+for row in range(math.ceil(DECK_W / 0.75) + 1):
+    x = row * 0.75 - 0.45
+    y = -rng.choice((0.125, 0.375)) if row % 2 else 0.0
+    lengths = []
+    while y < DECK_D:
+        if not lengths:
+            lengths = [0.5, 0.75, 1.0] * 2
+            rng.shuffle(lengths)
+        end = y + lengths.pop()
+        rect = (max(0, x), max(0, y), min(DECK_W, x + 0.75), min(DECK_D, end))
+        tone = rng.choices(range(len(PAVERS)), (1, 2, 3, 3, 3, 2, 1))[0]
+        top = rng.uniform(-0.008, -0.004)
         for x0, y0, x1, y1 in deck_regions(rect):
-            geo.box(x0 + 0.005, y0 + 0.005, -0.14,
-                    x1 - 0.005, y1 - 0.005, -0.006, rng.randrange(len(PAVERS)))
-        x += 2
-geo.finish('individual staggered ivory deck pavers', PAVERS, 'Deck and coping', 0.004)
+            if min(x1 - x0, y1 - y0) < 0.02:
+                continue
+            gap = rng.uniform(0.004, 0.006)
+            geo.box(x0 + gap, y0 + gap, -0.203, x1 - gap, y1 - gap, top, tone)
+            # Recess joint fill below the eased shoulders, leaving solid sides exposed.
+            for a, b in ((x0, x0 + gap), (x1 - gap, x1)):
+                sand.box(a, y0, -0.203, b, y1, -0.029)
+            for a, b in ((y0, y0 + gap), (y1 - gap, y1)):
+                sand.box(x0 + gap, a, -0.203, x1 - gap, b, -0.029)
+        y = end
+sand.finish('recessed joint sand', M['joint'], 'Deck and coping')
+paving = geo.finish('Mega Olde Towne | Glacier', PAVERS, 'Deck and coping', 0.019)
+paving.modifiers[0].segments = 4
 # Small access landings at the two enclosure doors, as indicated by plan tabs.
 for side, x0, x1, y0 in (('left', -3, 0, 0.8), ('right', 33, 36, 8.8)):
     box(side + ' screen door landing', (x0, y0, -0.30), (x1, y0 + 4, -0.01),
