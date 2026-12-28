@@ -302,24 +302,14 @@ printlcd('F',19,17,3); printlcd('E',19,4,3)
 # Ignition and key below the cluster
 rod((1145,0,277),(1145,0,247),17,K,2); rod((1145,0,247),(1145,0,244),12,A,1); rod((1145,0,244),(1134,0,231),9,K,1); rod((1134,0,231),(1131,0,228),6,A,1)
 rod((1084,133,224),(1084,133,182),18,D,2,n=8); rod((1084,133,182),(1084,133,177),20,K,1,n=8)
-op.object.camera_add(location=P(dash(0,-30,560))); rider=b.context.object; rider.name='Rider | dashboard close-up'; rider.rotation_euler=basis.to_euler(); rider.data.lens=48; rider.data.clip_start=.01
 group='Studio'
 sc.world=b.data.worlds.new('Soft white'); sc.world.use_nodes=True; bg=sc.world.node_tree.nodes.get('Background'); bg.inputs[0].default_value=(.72,.72,.72,1); bg.inputs[1].default_value=.65
 op.mesh.primitive_plane_add(size=200,location=(0,0,-.002)); finish(b.context.object,W)
 def aim(o):o.rotation_euler=(Vector((0,0,.63))-o.location).to_track_quat('-Z','Y').to_euler()
 for loc,power,size in [((1,-3,4),320,3),((-3,-1,2),180,2),((0,3,4),450,3)]:
  op.object.light_add(type='AREA',location=loc); o=b.context.object; o.data.energy=power; o.data.shape='DISK'; o.data.size=size; aim(o)
-for name,loc in [('Front',(5,0,.75)),('Rear',(-5,0,.78)),('Rear three quarter',(-3.7,-3.4,1.77)),('Three quarter',(3.7,-3.4,1.77)),('Reference profile',(0,-5,.63))]:
- op.object.camera_add(location=loc); o=b.context.object; o.name=name; aim(o); o.data.type='ORTHO'; o.data.ortho_scale=2.17; sc.camera=o
 sc.render.resolution_x=1620; sc.render.resolution_y=1080; sc.render.resolution_percentage=100; sc.render.engine='CYCLES'; sc.cycles.samples=48; sc.cycles.use_denoising=True
 op.object.select_all(action='DESELECT')
-# Catalogue view: match the reference pixel grid and retract display stand.
-profile=sc.camera
-op.object.camera_add(location=(0,0,4),rotation=(0,0,0)); top=b.context.object; top.name='Overhead'; top.data.type='ORTHO'; top.data.ortho_scale=2.2; sc.camera=profile
-# Additional reference viewpoints and rear hardware
-for name,loc in [('Drive',(-2.95,3.65,1.95)),('Stock',(-3.1,-3.65,1.84)),('Left',(2.8,3.85,1.85))]:
- op.object.camera_add(location=loc); cam=b.context.object; cam.name=name; aim(cam); cam.data.lens=68
-sc.camera=profile
 group='Tail structure'
 loft([(96,41,399,434),(139,48,390,423),(213,45,377,404),(283,62,348,393)],K,.4)
 for s in (-1,1):
@@ -447,10 +437,6 @@ for part in sc.objects:
  pts=[part.matrix_world@Vector(c) for c in part.bound_box]
  if max(abs(p.y) for p in pts)<57*S and min(p.z for p in pts)>(1004-236)*S and min(p.x for p in pts)>(1070-810)*S:
   part.matrix_world=tilt@part.matrix_world
-# Rider reference camera
-op.object.camera_add(location=P((430,0,-264))); cockpit=b.context.object; cockpit.name='Cockpit'
-cockpit.rotation_euler=(P((1050,0,259))-cockpit.location).to_track_quat('-Z','Y').to_euler(); cockpit.data.lens=30; cockpit.data.clip_start=.01
-
 # Transfer only the motorcycle; keep Honor's cameras, lights and world intact.
 collection_name='HONOR_GARAGE_MOTORCYCLE'
 old=b.data.collections.get(collection_name)
