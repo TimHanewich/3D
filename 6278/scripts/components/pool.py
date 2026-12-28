@@ -102,7 +102,7 @@ def house_anchor():
     origin = Vector(((x0 + x1 - DECK_W * FT) / 2, rear, top))
     anchor = foundation.matrix_world @ Matrix.Translation(origin)
     # Match the former slab edge for the screen enclosure.
-    lanai_x = (x0 - origin.x) / FT
+    # Retain the 4.98 m lanai width measured from the right deck edge.
     return anchor, lanai_x, lanai_y
 
 
@@ -680,7 +680,7 @@ def deck_regions(rect):
 
 geo = Geo()
 for x0, y0, x1, y1 in deck_regions((0, 0, DECK_W, DECK_D)):
-    geo.box(x0, y0, -0.34, x1, y1, -0.203)
+    geo.box(x0, y0, -1.0, x1, y1, -0.203)
 geo.finish('deck bed with open basin and feature cutouts', M['joint'], 'Deck and coping')
 
 # Tremron PV21330: 9 inch courses, shuffled 6/9/12 inch lengths, 60 mm thick.
@@ -715,7 +715,7 @@ paving = geo.finish('Mega Olde Towne | Glacier', PAVERS, 'Deck and coping', 0.01
 paving.modifiers[0].segments = 4
 # Small access landings at the two enclosure doors, as indicated by plan tabs.
 for side, x0, x1, y0 in (('left', -3, 0, 0.8), ('right', 33, 36, 8.8)):
-    box(side + ' screen door landing', (x0, y0, -0.30), (x1, y0 + 4, -0.01),
+    box(side + ' screen door landing', (x0, y0, -1.0), (x1, y0 + 4, -0.01),
         M['coping'], 'Deck and coping', 0.025)
 
 
@@ -1025,7 +1025,7 @@ if BUILD_SCREEN_ENCLOSURE:
     W, D, h = DECK_W, DECK_D, CAGE_EAVE
     X = [inset] + xs[1:-1] + [W - inset]
     Y = [inset] + ys[1:-1] + [D - inset]
-    outer = [(0, 0, h), (roof_x, 0, rake), (roof_x, wall_start, h),
+    outer = [(0, 0.16, h), (roof_x, 0.16, rake - 0.16 * 0.28), (roof_x, wall_start, h),
              (W, wall_start, h), (W, D, h), (0, D, h)]
     crown = [(inset, inset, z), (bend_x, inset, z), (bend_x, bend_y, z),
              (W - inset, bend_y, z), (W - inset, D - inset, z), (inset, D - inset, z)]
