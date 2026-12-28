@@ -2905,6 +2905,7 @@ def build_lighting():
         foyer = (FOYER_X + DEN_SIDE_T / 2 + 27.5 * INCH)
         ceiling_group('Foyer', 1, z, [(foyer, 7.2), (foyer, 9.25)])
         ceiling_group('Mud room and pantry', 1, z, [(0.94, 11.22), (2.79, 11.22)])
+        # Six kitchen recessed lights retained per user clarification.
         ceiling_group('Kitchen', 1, z, [(x, y) for x in (1.18, 2.25)
                                         for y in (12.98, 14.51, 16.04)])
         ceiling_group('Island pendant', 1, z, [(3.0, y) for y in (13.7, 14.51, 15.32)], True)
@@ -2912,7 +2913,7 @@ def build_lighting():
         ceiling_group('Lanai', 1, 3.025, [(LANAI_W / 2 + i * 48 * INCH, BACK + LANAI_D / 2)
                                           for i in (-1, 1)])
         ceiling_group('Lanai fan', 1, 3.025, [(LANAI_W / 2, BACK + LANAI_D / 2)], True)
-        ceiling_group('Front porch', 1, 3.025, [(entry_center_x, (PORCH_FRONT + FRONT) / 2)])
+        # No front-porch recessed light is marked in r1.png.
     if BUILD_SECOND_FLOOR and BUILD_SECOND_FLOOR_CEILINGS and not SECOND_FLOOR_CUTAWAY:
         z = SECOND_CEILING_Z
         ceiling_group('Loft', 2, z, four(7.02, 8.57, 42, 36))
@@ -2920,13 +2921,12 @@ def build_lighting():
                                               for x in (3.16, 5.0)])
         # Both lights sit on the high ceiling, inset equally from the opening ends.
         stair_x = (STAIR_X0 + STAIR_X1) / 2
+        # Two stairwell recessed lights retained per user clarification.
         ceiling_group('Stairwell', 2, z, [(stair_x, STAIR_Y0 + 0.50),
                                           (stair_x, STAIR_HOLE[3] - 0.50)])
-        # Keep the fan prewires clear; mount suite lights on the flat tray border.
-        ceiling_group('Primary perimeter', 2, z, [(x, y) for x in (6.55, 9.23) for y in (13.35, 16.1)])
-        for room, center in [('Bedroom two', 8.09), ('Bedroom three', 12.84)]:
-            ceiling_group(room, 2, z, [(x, center) for x in (1.02, 2.80)])
-        ceiling_group('Vanities', 2, z, [(3.65, 14.78), (5.12, 14.78), (4.52, 8.65)])
+        # Keep the bedroom fan prewires without adding bedroom recessed lights.
+        # r2.png marks fan prewires, but no recessed lights in any bedroom.
+        # Vanity cans are not marked on the supplied plan either.
         ceiling_group('Master shower', 2, z, [(UP_MASTER_SHOWER_WINDOW_X, 16.39)])
         ceiling_group('Guest tub', 2, z, [((UP_BED_X + UP_BATH2_X) / 2, FRONT + 0.615)])
         ceiling_group('Walk-in closet', 2, z, [(1.04, 15.71)])
