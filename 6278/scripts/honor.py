@@ -2946,7 +2946,13 @@ COL['glazing_opacity'] = 0.0
 COL['removed_glazing_meshes'] = removed_glazing
 print('Frame-only glazing: removed %d pane objects.' % removed_glazing)
 
-# Selection, cameras, lighting, world and units are unchanged.
+# Add the procedural sky without changing cameras or units.
+from pathlib import Path
+import runpy
+_sky = Path(globals().get('__file__') or 'honor.py').with_name('skybox.py')
+if not _sky.is_file():
+    _sky = Path(r'C:\Users\timh\Downloads\tah\3D\6278\scripts\skybox.py')
+runpy.run_path(str(_sky))
 # Standard/sRGB color management is configured above.
 bpy.context.view_layer.update()
 print('Honor FH-1 house created: %d objects in %s, including %d lights.' %
