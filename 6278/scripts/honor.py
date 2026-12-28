@@ -2918,6 +2918,8 @@ def garage_lanterns():
         def p(x, y, h):
             return (center + x * INCH, -0.035 + y * INCH, FF + 1.62 + h * INCH)
         g.box(p(-3, -0.65, 2), p(3, 0, 16))
+        # Turn only the cage around the bulb; keep plate and loop facing the street.
+        cage_start = len(g.vertices)
         for y in (-10, -1.25):
             for x in (-5.25, 4.58):
                 g.box(p(x, y, 0), p(x + 0.67, y + 0.65, 13))
@@ -2928,6 +2930,10 @@ def garage_lanterns():
             t, u = i * math.pi / 10, (i + 1) * math.pi / 10
             g.prism([p(r * math.cos(a), -10, 13 + r * math.sin(a))
                      for r, a in ((5.25, t), (5.25, u), (4.65, u), (4.65, t))], (0, 9.4 * INCH, 0))
+        # Shift outward 0.55 inches so the deeper cage meets the mounting plate.
+        cx, cy, _ = p(0, -5.3, 0)
+        g.vertices[cage_start:] = [(cx - (y - cy), cy + (x - cx) - .55 * INCH, z)
+                                   for x, y, z in g.vertices[cage_start:]]
         g.box(p(-2.2, -7.5, 17.6), p(2.2, -3.1, 19.2))
         g.box(p(-0.9, -6.2, 13), p(0.9, -4.4, 17.8))
         for i in range(6):
