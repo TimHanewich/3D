@@ -1023,11 +1023,12 @@ if BUILD_SCREEN_ENCLOSURE:
     # straight across the crown, with no doubled rails along shared edges.
     frame, mesh = Geo(), Geo()
     z = CAGE_EAVE + CAGE_RISE
-    rake = (3.19 + (LANAI_Y * FT + 0.25) * 0.28 - 0.04 - 0.18) / FT
+    # Keep the house ledger level below the upstairs windows. The return
+    # sits outside the sloped lanai fascia, not on its rising roof line.
     W, D, h = DECK_W, DECK_D, CAGE_EAVE
     X = [inset] + xs[1:-1] + [W - inset]
     Y = [inset] + ys[1:-1] + [D - inset]
-    outer = [(0, 0.16, h), (roof_x, 0.16, rake - 0.16 * 0.28), (roof_x, wall_start, h),
+    outer = [(0, 0, h), (roof_x, 0, h), (roof_x, wall_start, h),
              (W, wall_start, h), (W, D, h), (0, D, h)]
     crown = [(inset, inset, z), (bend_x, inset, z), (bend_x, bend_y, z),
              (W - inset, bend_y, z), (W - inset, D - inset, z), (inset, D - inset, z)]
