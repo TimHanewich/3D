@@ -5,7 +5,8 @@ import bpy as b
 from math import sin,cos,pi,copysign
 from mathutils import Vector
 from mathutils import Matrix
-GARAGE_CENTER=(9.29,8.2421,.184)
+GARAGE_CENTER=(7.59,8.75,.184)
+PARKING_ANGLE=-48*pi/180  # Toward the overhead door and right wall.
 LENGTH=1.98  # Nominal Vespa GTS overall length, metres.
 name='HONOR_GARAGE_VESPA'
 tag='honor_garage_vespa'
@@ -494,7 +495,7 @@ factor=LENGTH/(hi.x-lo.x)
 center=Vector(GARAGE_CENTER)
 slab=next((o for o in S.objects if o.name.startswith('Main foundation')),None)
 frame=slab.matrix_world.copy() if slab else Matrix.Identity(4)
-transform=(frame @ Matrix.Translation(center) @ Matrix.Rotation(-pi/2,4,'Z') @
+transform=(frame @ Matrix.Translation(center) @ Matrix.Rotation(PARKING_ANGLE,4,'Z') @
            Matrix.Scale(factor,4) @ Matrix.Translation((-(lo.x+hi.x)/2,-(lo.y+hi.y)/2,-lo.z)))
 for part in C.objects:
     if not part.parent: part.matrix_world=transform@part.matrix_world

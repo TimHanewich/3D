@@ -4,7 +4,8 @@ from math import sin,cos,pi,tau
 from mathutils import Vector
 b=bpy; house=b.context.scene
 # Coordinates in meters, matching the default Honor rear garage bay.
-GARAGE_CENTER=(8.1278,8.2421,.184)
+GARAGE_CENTER=(7.72,6.36,.184)
+PARKING_ANGLE=-48*pi/180  # Toward the overhead door and right wall.
 collection_name='HONOR_GARAGE_MOTORCYCLE'
 old=b.data.collections.get(collection_name)
 if old is not None:
@@ -444,9 +445,9 @@ parts=[part for part in parked.objects if part.type in {'MESH','CURVE','FONT'} a
 points=[part.matrix_world@Vector(c) for part in parts for c in part.bound_box]
 x0=min(p.x for p in points); x1=max(p.x for p in points)
 scale=2.005/(x1-x0)  # BMW G 310 R overall length in meters; uniform scale.
-# Front wheel points toward the garage door (-Y).
+# Front wheel points diagonally toward the garage door.
 center=Vector(GARAGE_CENTER)
-transform=(Matrix.Translation(center) @ Matrix.Rotation(-pi/2,4,'Z') @
+transform=(Matrix.Translation(center) @ Matrix.Rotation(PARKING_ANGLE,4,'Z') @
            Matrix.Scale(scale,4) @ Matrix.Translation((-(x0+x1)/2,0,-min(p.z for p in points))))
 for part in parts:
  part.matrix_world=transform@part.matrix_world
