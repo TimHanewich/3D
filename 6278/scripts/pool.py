@@ -531,12 +531,14 @@ def tile_strip(name, a, b, low, high, group='Basin'):
     length = (b - a).length
     g = Geo()
     rng = random.Random(SEED + sum(map(ord, name)))
+    # Fit one or two nominal six-inch courses without a sliver below the cap.
+    course_height = (high - low) / max(1, round((high - low) / 0.5))
     u = 0.0
     while u < length - 1e-6:
         end = min(u + 0.5, length)
         z = low
         while z < high - 1e-6:
-            top = min(z + 0.5, high)
+            top = min(z + course_height, high)
             p = a + axis * (u + 0.005) + inside * 0.012
             q = a + axis * (end - 0.005) + inside * 0.012
             if end - u > 0.01 and top - z > 0.01:
@@ -552,14 +554,17 @@ def tile_strip(name, a, b, low, high, group='Basin'):
     # different patch of stone on each tile, with occasional quarter turns.
     patches = {}
     for poly in mesh.polygons:
-        tile = math.floor((poly.center / FT - a).dot(axis) * 2)
+        # Give each waterfall course its own pattern, including the upper spillway row.
+        column = math.floor((poly.center / FT - a).dot(axis) * 2)
+        row = math.floor((poly.center.z / FT - low) / course_height)
+        tile = (column, row)
         if tile not in patches:
             angle = rng.uniform(0.45, 0.83) + rng.choice((0, 0, 0, math.pi / 2))
             patches[tile] = (math.cos(angle), math.sin(angle), rng.random() * 40, rng.random() * 40)
         c, s, du, dv = patches[tile]
         for loop in poly.loop_indices:
             p = mesh.vertices[mesh.loops[loop].vertex_index].co / FT - a
-            x, z = p.dot(axis) * 2 - tile, (p.z - low) * 2
+            x, z = p.dot(axis) * 2 - column, (p.z - low) / course_height - row
             uv.data[loop].uv = (du + c * x - s * z, dv + s * x + c * z)
     return obj
 
