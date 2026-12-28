@@ -717,6 +717,9 @@ if BUILD_DRIVEWAY:
 # -------------------------- shared vegetation assets -------------------------
 progress('3/5: creating reusable broadleaf, pine and palm silhouettes.')
 
+GARDEN_LIGHT_LEVEL = 1.0  # Set to zero for unlit fixtures.
+
+
 def front_garden():
     # Street photo mirrored with the garage. Distances outward from drive and toward street.
     rng = random.Random(SEED + 6278)
@@ -825,6 +828,37 @@ def front_garden():
             for i in range(4):
                 tuft(.45+i*.29,2.78,.39)
         g.finish(('Entry | triple palm and border' if entry else 'Garage | areca and ixora'),mats,group)
+
+        def uplight(label,u,d,target,height,watts,spread):
+            name = 'Environment | Garden spot | ' + label
+            base = pos(u,d)
+            pivot = base + up*.15
+            direction = (pos(target,1.95 if entry else 1.02)+up*height-pivot).normalized()
+            rim = pivot+direction*.09
+            housing = Geo()
+            housing.branch(base-up*.04,pivot,.013,.013,0,12)
+            housing.branch(pivot-direction*.045,rim,.034,.048,0,24)
+            housing.branch(rim,rim+direction*.003,.039,.039,1,24)
+            housing.finish(label+' | stake spot', [material('Garden | bronze',(.13,.11,.085)),
+                           material('Garden | lens',(.96,.82,.6))],group)
+            lamp = bpy.data.lights.get(name)
+            if lamp is None or lamp.users or not lamp.get(OWNER):
+                lamp = bpy.data.lights.new(name,'SPOT')
+            lamp[OWNER] = True
+            lamp.energy = watts*GARDEN_LIGHT_LEVEL*3.5
+            lamp.use_shadow = False  # Keep dense overlapping foliage from blocking the wash.
+            lamp.color = (1,.58,.29)
+            lamp.spot_size = math.radians(spread)
+            lamp.spot_blend = .8
+            lamp.shadow_soft_size = .028
+            obj = place('Garden spot | '+label,lamp,group,rim+direction*.05)
+            obj.matrix_world = ANCHOR @ Matrix.Translation(rim+direction*.05) @ direction.to_track_quat('-Z','Y').to_matrix().to_4x4()
+
+        if entry:
+            uplight('Entry canopy',1.64,2.39,2.4,4.05,95,49)
+            uplight('Entry trunks',2.74,2.52,2.02,2.55,52,54)
+        else:
+            uplight('Garage palm',.49,1.72,1.05,1.25,23,72)
 
 
 front_garden()
