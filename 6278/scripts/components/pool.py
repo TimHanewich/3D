@@ -47,8 +47,6 @@ BUILD_SCREEN_ENCLOSURE = True     # Keep the cage structure and door frames
 BUILD_SCREEN_MESH = False         # No cage screen sheets; open structure for GLB export
 BUILD_CHILD_BARRIER = False       # Child barrier omitted at user's request
 BUILD_EQUIPMENT = True
-BUILD_WATER = False  # Omit opaque water volume so basin, steps and benches stay visible.
-BUILD_WATERFALL = True
 POOL_LIGHT_POWER = 48.0          # Blender radiant watts, not fixture rating; 0 = off
 POOL_LIGHT_RGB = (0.35, 0.82, 1.0)
 BENCH_CENTER_Y = (15.0 + 27.0) / 2
@@ -144,7 +142,7 @@ ROOT['dimensions_ft'] = '24 x 12 plus 7 x 3.5 step bay; depth 3 to 5'
 ROOT['visual_model_only'] = 'Not a construction, electrical or barrier-compliance design'
 bpy.context.scene.collection.children.link(ROOT)
 GROUPS = {}
-for name in ('Basin', 'Deck and coping', 'Water', 'Waterfall feature',
+for name in ('Basin', 'Deck and coping', 'Waterfall feature',
              'Screen enclosure', 'Child barrier', 'Equipment and fittings'):
     group = bpy.data.collections.new('Pool | ' + name)
     group[OWNER] = True
@@ -153,7 +151,7 @@ for name in ('Basin', 'Deck and coping', 'Water', 'Waterfall feature',
 
 
 # -------------------------------- materials ----------------------------------
-# Always use lit Principled materials, including refractive water.
+# Always use lit Principled materials.
 CONFIGURE_COLOR_MANAGEMENT = True
 
 if CONFIGURE_COLOR_MANAGEMENT:
@@ -239,7 +237,6 @@ M = {
     'lens': material('pool fixture lens', (0.50, 0.70, 0.76), 0.15),
     'equipment': material('graphite pool equipment', (0.29, 0.31, 0.31), 0.56),
     'filter': material('cartridge filter housing', (0.69, 0.68, 0.60), 0.55),
-    'foam': material('subtle waterfall aeration', (0.81, 0.93, 0.95), 0.33),
 }
 
 
@@ -294,16 +291,6 @@ def glacier(i, shade):
 PAVERS = [glacier(i, shade) for i, shade in enumerate((0.47, 0.51, 0.54, 0.56, 0.59, 0.62, 0.66))]
 TILES = [material('blue waterline ceramic %02d' % i, (0.16 * f, 0.30 * f, 0.405 * f), 0.28, 0.00025)
          for i, f in enumerate((0.85, 0.94, 1.0, 1.06, 1.13))]
-
-
-def water_material(name, volume=False):
-    mat = material(name, (0.94, 0.985, 1.0), 0.10)
-    # Solid water tint only: no refraction, bump or volume shader.
-    return mat
-
-
-M['water'] = water_material('clear blue pool water - closed refractive volume', True)
-M['sheet'] = water_material('clear falling water sheet')
 
 
 def screen_material():
@@ -835,95 +822,6 @@ for a, b in zip(DRAIN_PATH[:-1], DRAIN_PATH[1:]):
         bar(slots, (*ends[0], 0.018), (*ends[1], 0.018), 0.008, 0.023)
 g.finish('43 ft deck drainage grate', M['pvc'], 'Deck and coping')
 slots.finish('deck drainage grate slots', M['black'], 'Deck and coping')
-
-
-# ---------------------- closed, gently rippled water --------------------------
-def ripple_z(x, y):
-    z = WATER_Z + 0.004 * math.sin(x * 3.2 + y * 1.9) + 0.003 * math.cos(y * 4.5 - x)
-    if BUILD_WATER and BUILD_WATERFALL:
-        r = math.hypot(x - 18, (y - 26.42) * 1.25)
-        z += 0.014 * math.sin(r * 15) * math.exp(-r * 1.4)
-    return z
-
-
-def closed_grid_volume():
-    g = Geo()
-    keys = {}
-    def vertex(x, y):
-        key = (round(x, 6), round(y, 6))
-        if key not in keys:
-            keys[key] = len(g.v)
-            g.v.append((x, y, ripple_z(x, y)))
-        return keys[key]
-    for x0, x1, y0, y1 in ((6, 30, 15, 27), (6, 13, 11.5, 15)):
-        nx, ny = round((x1 - x0) * 4), round((y1 - y0) * 4)
-        for j in range(ny):
-            for i in range(nx):
-                x, y = x0 + i * 0.25, y0 + j * 0.25
-                g.f.append((vertex(x, y), vertex(x + 0.25, y),
-                            vertex(x + 0.25, y + 0.25), vertex(x, y + 0.25)))
-    top_faces = list(g.f)
-    n = len(g.v)
-    g.v.extend((x, y, floor_z(x) + 0.012) for x, y, z in list(g.v))
-    edges = {}
-    for face in top_faces:
-        for a, b in zip(face, face[1:] + face[:1]):
-            key = tuple(sorted((a, b)))
-            if key in edges:
-                edges[key] = None
-            else:
-                edges[key] = (a, b)
-        g.f.append(tuple(i + n for i in reversed(face)))
-    for edge in edges.values():
-        if edge is not None:
-            a, b = edge
-            g.f.append((b, a, a + n, b + n))
-    g.mi = [0] * len(g.f)
-    return g.finish('continuous water volume with entry bay and local ripples', M['water'], 'Water', smooth=True)
-
-
-if BUILD_WATER:
-    closed_grid_volume()
-
-if BUILD_WATER and BUILD_WATERFALL:
-    g = Geo()
-    nx, ny = 28, 24
-    for j in range(ny + 1):
-        t = j / ny
-        for i in range(nx + 1):
-            u = i / nx
-            x = 18 + (u - 0.5) * (3.0 - 0.16 * t)
-            y = 26.90 - 0.49 * t + 0.008 * math.sin(u * 36) * t
-            z = 0.735 - (0.735 - WATER_Z) * t * t
-            g.v.append((x, y, z))
-    for j in range(ny):
-        for i in range(nx):
-            a = j * (nx + 1) + i
-            g.f.append((a, a + 1, a + nx + 2, a + nx + 1))
-    faces = list(g.f)
-    n = len(g.v)
-    g.v.extend((x, y + 0.012, z) for x, y, z in list(g.v))
-    edges = {}
-    for face in faces:
-        for a, b in zip(face, face[1:] + face[:1]):
-            key = tuple(sorted((a, b)))
-            edges[key] = None if key in edges else (a, b)
-        g.f.append(tuple(i + n for i in reversed(face)))
-    for edge in edges.values():
-        if edge is not None:
-            a, b = edge
-            g.f.append((b, a, a + n, b + n))
-    g.mi = [0] * len(g.f)
-    g.finish('36 inch static sheer descent water sheet', M['sheet'], 'Water', smooth=True)
-    # Small restrained impact flecks, not an opaque painted splash disk.
-    g = Geo()
-    rng = random.Random(SEED + 1)
-    for i in range(45):
-        x = 16.63 + rng.random() * 2.74
-        y = 26.30 + rng.random() * 0.20
-        length = rng.uniform(0.025, 0.075)
-        cylinder(g, (x, y, WATER_Z + 0.018), (x + length, y + 0.025, WATER_Z + 0.022), 0.009, 8)
-    g.finish('fine waterfall impact aeration', M['foam'], 'Water')
 
 
 # ------------------------- bronze mansard screen cage -------------------------
