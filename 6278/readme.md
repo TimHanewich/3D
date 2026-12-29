@@ -38,6 +38,16 @@ for i,c in enumerate(cams,19):
 | Volumetrics (smoke, fog) | Coarse or off | Fine detail |
 | Geometry and textures | Simplified, 1K textures | Full detail, 4K textures |
 
+
+### Quality Key: my own list
+- Engine: Eevee vs. Cycles
+- Resolution
+- Frame rate (FPS)
+- Step (frames to skip)
+- Samples: 
+    - Eevee: 16 is low, 128+ is high
+    - Samples (cycles): 32-64 is low, 500-2000+ is high
+
 ## Paint Codes
 - Body = Delicate White (R: 241 G: 242 B: 238 LRV: 88)
 - Trim = Delicate White (R: 241 G: 242 B: 238 LRV: 88)
