@@ -1085,10 +1085,10 @@ def ridge_caps(name, a, b, width=0.20):
 # -------------------------- foundations and envelopes -------------------------
 box('Main foundation', (0, FRONT, 0), (W, BACK, FF), M['concrete'])
 box('Projecting garage foundation', (0, 0, 0), (GARAGE_W, FRONT, FF), M['concrete'])
-box('Recessed entry porch slab', (GARAGE_W, PORCH_FRONT, 0.025), (W, FRONT, FF), M['concrete'])
+box('Recessed entry porch slab', (GARAGE_W, PORCH_FRONT, -0.045), (W, FRONT, FF), M['concrete'])
 entry_center_x = (FOYER_X + STAIR_X0) / 2 if BUILD_FIRST_FLOOR else GARAGE_W + 2.53
 step_center_x = entry_center_x if BUILD_FIRST_FLOOR else 8.585
-box('Entry threshold step', (step_center_x - 0.575, PORCH_FRONT - 0.30, 0.015),
+box('Entry threshold step', (step_center_x - 0.575, PORCH_FRONT - 0.30, -0.045),
     (step_center_x + 0.575, PORCH_FRONT, 0.105), M['concrete'], .003)
 # A shared structural plate and finish layers use exactly the same stair hole.
 # When the second floor is enabled it retains its structural support even if
@@ -1803,6 +1803,7 @@ def build_first_floor():
     profile.extend([(side_x, STAIR_Y1, z + rise + STAIR_DRYWALL_HEIGHT),
                     (side_x, STAIR_Y0, landing_z + STAIR_DRYWALL_HEIGHT)])
     separator = Geometry()
+    # One continuous shell, without internal caps or a projecting skin.
     separator.prism(profile, (INTERIOR_WALL_T, 0, 0))
     separator_obj = separator.finish('Interior | solid drywall stair half-wall', M['int_wall'])
     separator_obj['finish'] = 'Drywall separator; user requested; height inferred'
@@ -2754,8 +2755,10 @@ def build_second_floor():
     # Solid drywall replaces the loft balusters. Keep its full thickness on
     # the floor-plate side of the hole, with no wall across the front arrival.
     hx0, hy0, hx1, hy1 = STAIR_HOLE
-    guard_x = hx0 - INTERIOR_WALL_T / 2
+    guard_x = STAIR_X0 - INTERIOR_WALL_T
     upper_guard('loft stair edge', (guard_x, hy0), (guard_x, hy1))
+    box('Landing | drywall end return', (STAIR_X0 - INTERIOR_WALL_T/2, hy0-.012, UPPER_FLOOR),
+        (STAIR_X0 + INTERIOR_WALL_T/2, hy0, SECOND_FLOOR_Z + STAIR_DRYWALL_HEIGHT), M['int_wall'])
     # The straight master/closet wall closes the rear of this opening. A second
     # rear guard would overlap that wall; leave the front stair arrival open.
     if BUILD_SECOND_FLOOR_CEILINGS and not SECOND_FLOOR_CUTAWAY:

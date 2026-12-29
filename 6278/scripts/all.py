@@ -11,7 +11,9 @@ if globals().get('__file__'):
 
 folder = folder / 'components'
 scripts = [p for p in folder.glob('*.py') if p.is_file()]
-scripts.sort(key=lambda p: p.stem == 'animate')  # Tour needs the listing cameras.
+# Build the actual threshold before environment measures it, even on a clean load.
+order = 'honor environment neighbors pool pool_furniture grill appliances motorcycle vespa spawn skybox cameras animate'.split()
+scripts.sort(key=lambda p: order.index(p.stem) if p.stem in order else order.index('cameras'))
 for i, path in enumerate(scripts, 1):
     print(f'[Honor {i}/{len(scripts)}] {path.name}', flush=True)
     runpy.run_path(str(path), run_name='__main__')

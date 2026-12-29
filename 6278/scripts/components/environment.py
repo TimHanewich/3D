@@ -117,7 +117,7 @@ if GARAGE:
     a = bounds_in_frame(GARAGE, INVERSE)
     GX0, GX1, FRONT = a[0], a[3], a[1]
 GARAGE_TOP = bounds_in_frame(GARAGE, INVERSE)[5] if GARAGE else BASE_Z + 0.18
-STEP = find_mesh(HOUSE, 'Entry threshold step')
+STEP = next((o for o in bpy.context.scene.objects if o.type == "MESH" and "entry threshold step" in o.name.lower()), None)
 POOL = bpy.data.collections.get('HONOR_POOL')
 POOL_REAR = BACK + 30 * 0.3048
 POOL_CUTOUT = (CX - 33 * 0.3048 / 2 + 5.5 * 0.3048,
@@ -137,7 +137,7 @@ HALF_WIDTH = LOT_WIDTH * (NEIGHBOR_LOTS_EACH_SIDE + 0.5) + 9.0
 XMIN, XMAX = CX - HALF_WIDTH, CX + HALF_WIDTH
 CLEAR_REAR = POOL_REAR + REAR_LAWN_AFTER_POOL
 YMAX = CLEAR_REAR + PRESERVE_DEPTH
-GROUND_Z = BASE_Z - 0.035
+GROUND_Z = BASE_Z + 0.003
 ROAD_Z = BASE_Z - 0.12
 CURB_WIDTH = 0.22
 assert min(LOT_WIDTH, ROAD_WIDTH, ROAD_RADIUS, GROUND_GRID, PRESERVE_DEPTH) > 0
@@ -679,6 +679,7 @@ if BUILD_DRIVEWAY:
     gc = (GX0 + GX1) / 2
     dw = min(5.25, GX1 - GX0 - 0.30)
     drive = Geo()
+    drive_rows = []
     for i in range(16):
         t0, t1 = i / 16, (i + 1) / 16
         rows = []
@@ -693,7 +694,9 @@ if BUILD_DRIVEWAY:
                      (BASE_Z + 0.015) + (GARAGE_TOP - 0.008 - BASE_Z - 0.015) * (t - 0.07) / 0.93)
                 row.append((x, y, z))
             rows.append(row)
+        drive_rows.append(rows[0])
         drive.paving([rows[0][0], rows[0][1], rows[1][1], rows[1][0]])
+    drive_rows.append(rows[1])
     drive.finish('inferred concrete driveway - garage aligned', [M['concrete']], 'Street and access')
     if BUILD_ENTRY_WALK:
         if STEP:
@@ -702,18 +705,46 @@ if BUILD_DRIVEWAY:
         else:
             ex = HX0 + 1.475 if RIGHT_GARAGE else HX1 - 1.475
             ey, ez = FRONT + 4.62, BASE_Z + 0.015
-        # Low L-shaped walk joins driveway alongside garage, then entry step.
-        join_y = FRONT - 0.85
-        join_t = (join_y - road_edge(gc)) / (FRONT - road_edge(gc))
-        join_z = BASE_Z + 0.015 + (GARAGE_TOP - 0.008 - BASE_Z - 0.015) * max(0, (join_t - 0.07) / 0.93)
-        side_x = gc - dw / 2 + 0.04 if ex < gc else gc + dw / 2 - 0.04
+        # Sweep a constant-width path from the actual flared driveway edge.
+        sign = 1 if ex > gc else -1
         g = Geo()
-        left, right = min(ex - 0.55, side_x), max(ex + 0.55, side_x)
-        g.paving([(left, join_y - 0.55, join_z), (right, join_y - 0.55, join_z),
-                  (right, join_y + 0.55, join_z), (left, join_y + 0.55, join_z)])
-        g.paving([(ex - 0.55, join_y + 0.55, join_z), (ex + 0.55, join_y + 0.55, join_z),
-                  (ex + 0.55, ey, max(ez, BASE_Z + 0.025)),
-                  (ex - 0.55, ey, max(ez, BASE_Z + 0.025))])
+        # Match the built driveway edge, including flare and apron slope.
+        boundary = [r[int(sign > 0)] for r in drive_rows]
+        def edge_at(y):
+            for a0, a1 in zip(boundary, boundary[1:]):
+                if a0[1] <= y <= a1[1]:
+                    f = (y-a0[1])/(a1[1]-a0[1])
+                    return tuple(v+f*(w-v) for v,w in zip(a0,a1))
+            raise ValueError('Walk junction outside driveway')
+        start = edge_at(FRONT - 1.65)[0]
+        previous = None
+        for i in range(65):
+            t = i / 64
+            u = 1 - t
+            x = ex + (start - ex) * u**3 + sign * 1.25 * 3*u*t*t
+            y = FRONT - 1.65 + (ey - FRONT + 1.65) * t*t*(2-t)
+            dx = 3*(ex-start)*u*u + sign*3.75*t*(2-3*t)
+            dy = (ey - FRONT + 1.65)*t*(4-3*t)
+            # Finish square to the step; ease out the bend before arrival.
+            blend = u*u*(1+2*t)
+            dx = dx*blend + (x-ex)*6*t*(t-1)
+            x = ex + (x-ex)*blend
+            scale = .575 / math.hypot(dx,dy)
+            row = []
+            for side in (-1,1):
+                px, py = x + side*dy*scale, y - side*dx*scale
+                sx, _, h = edge_at(FRONT - 1.65 - side*sign*.575)
+                px += (sx-start)*blend
+                row.append((px,py,h*blend + (BASE_Z+.045)*(1-blend)))
+            if previous:
+                seam = []
+                if i == 1:
+                    lo, hi = sorted(v[1] for v in previous)
+                    seam = [v for v in boundary if lo < v[1] < hi]
+                    if previous[0][1] > previous[1][1]:
+                        seam.reverse()
+                g.paving([previous[0], *seam, previous[1], row[1], row[0]])
+            previous = row
         g.finish('inferred entry walk', [M['concrete']], 'Street and access')
 
 
@@ -742,7 +773,7 @@ def front_garden():
     for entry in (False, True):
         sign = (-1 if RIGHT_GARAGE else 1) * (1 if entry else -1)
         def pos(u,d):
-            return Vector((mid+sign*(edge+u), FRONT-d, GROUND_Z+.029))
+            return Vector((mid+sign*(edge+u), FRONT-d-(1.03 if entry else 0), GROUND_Z+.029))
         g = Geo()
         # Rounded planting islands with a straight cut along the entry paving.
         back,width,depth = (1.46,3.65,2.1) if entry else (.08,2.12,3.25)
