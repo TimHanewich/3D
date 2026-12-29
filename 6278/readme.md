@@ -24,6 +24,20 @@ for i,c in enumerate(cams,19):
  s.camera=c;s.render.filepath=str(dest/f'Honor6278_{i}.png');bpy.ops.render.render(write_still=True)
 ```
 
+### Quality Key
+| Aspect | Low (fast, rougher) | High (slow, better) |
+|---|---|---|
+| Engine | Eevee | Cycles |
+| Resolution | 960×540 | 3840×2160 (4K); 1920×1080 is a good middle |
+| Samples (Cycles) | 32–64 | 500–2000+ |
+| Noise threshold (Cycles) | 0.1 | 0.005 |
+| Samples (Eevee) | 16 | 128+ |
+| Light bounces (Cycles) | 2–4 total | 12+ total |
+| Frame rate | 24 fps | 60 fps (smoother, not sharper) |
+| Motion blur | Off | On |
+| Volumetrics (smoke, fog) | Coarse or off | Fine detail |
+| Geometry and textures | Simplified, 1K textures | Full detail, 4K textures |
+
 ## Paint Codes
 - Body = Delicate White (R: 241 G: 242 B: 238 LRV: 88)
 - Trim = Delicate White (R: 241 G: 242 B: 238 LRV: 88)
