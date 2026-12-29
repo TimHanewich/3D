@@ -75,6 +75,35 @@ def water_material(name, roughness, bump_strength, bump_distance):
 
 water = water_material('Pool water | clear rippled surface', 0.035, 0.16, 0.003)
 sheet_mat = water_material('Pool water | falling sheet', 0.045, 0.20, 0.0015)
+# Fine, vertically stretched aeration catches light even against dark tile.
+# Mix it with the refractive sheet rather than painting an opaque white curtain.
+nodes, links = sheet_mat.node_tree.nodes, sheet_mat.node_tree.links
+output = nodes.get('Material Output')
+clear = nodes.get('Principled BSDF')
+coord = nodes.new('ShaderNodeTexCoord')
+stretch = nodes.new('ShaderNodeVectorMath')
+stretch.operation = 'MULTIPLY'
+stretch.inputs[1].default_value = (32.0, 1.0, 2.5)
+links.new(coord.outputs['Object'], stretch.inputs[0])
+noise = nodes.new('ShaderNodeTexNoise')
+noise.inputs['Scale'].default_value = 1.0
+noise.inputs['Detail'].default_value = 3.0
+links.new(stretch.outputs[0], noise.inputs['Vector'])
+ramp = nodes.new('ShaderNodeValToRGB')
+ramp.color_ramp.elements[0].position = 0.32
+ramp.color_ramp.elements[0].color = (0.05, 0.05, 0.05, 1)
+ramp.color_ramp.elements[1].position = 0.68
+ramp.color_ramp.elements[1].color = (0.55, 0.55, 0.55, 1)
+links.new(noise.outputs['Fac'], ramp.inputs['Fac'])
+aerated = nodes.new('ShaderNodeBsdfPrincipled')
+aerated.inputs['Base Color'].default_value = (0.62, 0.85, 0.88, 1)
+aerated.inputs['Roughness'].default_value = 0.24
+aerated.inputs['Transmission Weight'].default_value = 0.3
+mix = nodes.new('ShaderNodeMixShader')
+links.new(ramp.outputs['Color'], mix.inputs[0])
+links.new(clear.outputs[0], mix.inputs[1])
+links.new(aerated.outputs[0], mix.inputs[2])
+links.new(mix.outputs[0], output.inputs['Surface'])
 foam = bpy.data.materials.new('Pool water | aerated highlights')
 foam[OWNER] = True
 foam.use_nodes = True
@@ -100,7 +129,7 @@ def mesh_object(name, vertices, faces, material, smooth=True):
 
 def height(x, y):
     # Broad, low-amplitude wind ripples plus concentric spillway impact waves.
-    z = WATER_Z + 0.012 * math.sin(2.1*x + 1.3*y) + 0.008 * math.sin(3.8*y - 1.4*x)
+    z = WATER_Z + 0.019 * math.sin(2.1*x + 1.3*y) + 0.012 * math.sin(3.8*y - 1.4*x)
     dx, dy = x - 18.0, (y - 26.39) * 1.15
     r = math.hypot(dx * 0.8, dy)
     z += 0.045 * math.sin(9.5*r) * math.exp(-0.8*r)
