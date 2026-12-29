@@ -43,9 +43,9 @@ for i,c in enumerate(cams,19):
 - Engine: Eevee vs. Cycles
 - Resolution
 - Frame rate (FPS)
-- Step (frames to skip)
+- Step (frames to skip): *can lower for previews, but set to `1` for real thing*
 - Samples: 
-    - Eevee: 16 is low, 128+ is high
+    - Eevee: 16 is very low, 32 is low, 64 is avg, 128+ is high
     - Samples (cycles): 32-64 is low, 500-2000+ is high
 
 ## Paint Codes
