@@ -1277,24 +1277,43 @@ if not (BUILD_SECOND_FLOOR and SECOND_FLOOR_CUTAWAY):
 # -------------------------- inferred covered rear lanai -----------------------
 # The base-plan lanai is open, without the optional screened extension.
 lanai_end = BACK + LANAI_D
+lanai_header_bottom = 2.86
+# Stop columns at the header underside to avoid coplanar overlapping faces.
 for i, x in enumerate((0.16, LANAI_W - 0.16)):
     box('Lanai stucco column %d' % (i + 1), (x - 0.15, lanai_end - 0.30, FF),
-        (x + 0.15, lanai_end, 3.025), M['stucco'])
-box('Lanai rear header', (0, lanai_end - 0.32, 2.86), (LANAI_W, lanai_end, 3.08), M['stucco'])
-box('Lanai flat soffit', (0, BACK, 3.025), (LANAI_W, lanai_end, 3.065), M['trim'])
+        (x + 0.15, lanai_end, lanai_header_bottom), M['stucco'])
+box('Lanai rear header', (0, lanai_end - 0.32, lanai_header_bottom), (LANAI_W, lanai_end, 3.08), M['stucco'])
+# The ceiling closes the full overhang, not just the space between columns.
+# Cut out the header footprint so the two solids do not share exterior faces.
 ly = lanai_end + 0.25
 lz = 3.19
 attach = lz + (ly - BACK) * 0.28
-roof_surface('Lanai inferred shed roof', [(-0.26, ly, lz), (LANAI_W + 0.26, ly, lz),
-             (LANAI_W + 0.26, BACK - 0.025, attach + 0.007),
-             (-0.26, BACK - 0.025, attach + 0.007)], (1, 0, 0))
-horizontal_fascia('Lanai rear ivory fascia', (-0.26, ly, lz), (LANAI_W + 0.26, ly, lz))
-for x in (-0.26, LANAI_W + 0.26):
+roof_left, roof_right = -0.26, LANAI_W + 0.26
+fascia_inner_y = ly - 0.0525
+soffit_top = 3.065
+soffit = Geometry()
+for x0, y0, x1, y1 in (
+        (roof_left, BACK, roof_right, lanai_end - 0.32),
+        (roof_left, lanai_end - 0.32, 0, lanai_end),
+        (LANAI_W, lanai_end - 0.32, roof_right, lanai_end),
+        (roof_left, lanai_end, roof_right, fascia_inner_y)):
+    soffit.box((x0, y0, 3.025), (x1, y1, soffit_top))
+soffit.finish('Lanai flat soffit', M['trim'])
+roof_surface('Lanai inferred shed roof', [(roof_left, ly, lz), (roof_right, ly, lz),
+             (roof_right, BACK - 0.025, attach + 0.007),
+             (roof_left, BACK - 0.025, attach + 0.007)], (1, 0, 0))
+horizontal_fascia('Lanai rear ivory fascia', (roof_left, ly, lz), (roof_right, ly, lz))
+# Join each side panel to the actual underside of the sloping roof deck and
+# the top of the extended soffit. The end meets the inner face of the fascia.
+slope = (attach + 0.007 - lz) / (ly - (BACK - 0.025))
+def lanai_deck_underside(y):
+    return lz + (ly - y) * slope - 0.075 * math.sqrt(1 + slope * slope)
+for x, direction in ((roof_left, 1), (roof_right, -1)):
     beam('Lanai side rake', (x, ly, lz - 0.04), (x, BACK, attach - 0.04), 0.13, 0.10, M['trim'])
-    # Close the side wedge over the flat ceiling; leave the outdoor area open.
     g = Geometry()
-    g.prism([(x, BACK, 3.055), (x, ly - 0.25, 3.055),
-             (x, ly - 0.25, lz + 0.07), (x, BACK, attach - 0.07)], (0.04, 0, 0))
+    g.prism([(x, BACK, soffit_top), (x, fascia_inner_y, soffit_top),
+             (x, fascia_inner_y, lanai_deck_underside(fascia_inner_y)),
+             (x, BACK, lanai_deck_underside(BACK))], (direction * 0.04, 0, 0))
     g.finish('Lanai inferred roof side closure', M['stucco'])
 
 # Closure above porch-side header beneath the shed rake.
