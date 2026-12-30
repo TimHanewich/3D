@@ -12,7 +12,7 @@ if globals().get('__file__'):
 folder = folder / 'components'
 scripts = [p for p in folder.glob('*.py') if p.is_file()]
 # Build the actual threshold before environment measures it, even on a clean load.
-order = 'honor environment neighbors pool pool_water pool_furniture grill appliances motorcycle vespa spawn skybox cameras animate'.split()
+order = 'honor environment neighbors pool pool_water pool_animate pool_furniture grill appliances motorcycle vespa spawn skybox cameras animate'.split()
 scripts.sort(key=lambda p: order.index(p.stem) if p.stem in order else order.index('cameras'))
 for i, path in enumerate(scripts, 1):
     print(f'[Honor {i}/{len(scripts)}] {path.name}', flush=True)
