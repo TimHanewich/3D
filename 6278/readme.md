@@ -51,3 +51,12 @@
     - Dishwasher: GDT670SYVFS
     - French-door refrigerator: GFE26JYMFS
 - Pics: https://imgur.com/a/SOYGuSW
+
+### Bedroom Furniture
+- Pottery barn Farmhouse collection, see [here](https://www.potterybarn.com/shop/furniture/furniture-collections/farmhouse-furniture-collection/)
+- Pictures: https://imgur.com/a/IJ62pNr
+- Dimensions: 
+    - Bed: https://i.imgur.com/P9GuQM7.png
+    - Tall dresser: https://i.imgur.com/d10bXTg.png
+    - Wide dresser: https://i.imgur.com/iN8PniE.png
+    - End tables: https://i.imgur.com/CnAwHXV.png
