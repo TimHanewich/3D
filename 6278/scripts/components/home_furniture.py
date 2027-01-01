@@ -16,8 +16,15 @@ for obj in list(col.objects):
 
 def finish(label, color, grain=None, textile=False):
     key = 'Farmhouse | ' + label
+    # Inch-based UVs: keep the stripe repeat visible in 1080p room views.
+    repeats = {'X': .85, 'Y': .45}
     if bpy.data.materials.get(key):
-        return bpy.data.materials[key]
+        existing = bpy.data.materials[key]
+        if textile:
+            for node in existing.node_tree.nodes:
+                if node.type == 'TEX_WAVE' and node.bands_direction in repeats:
+                    node.inputs['Scale'].default_value = repeats[node.bands_direction]
+        return existing
     m = bpy.data.materials.new(key)
     m.diffuse_color = (*color, 1)
     m.use_nodes = True
@@ -38,7 +45,7 @@ def finish(label, color, grain=None, textile=False):
         source = noise.outputs[0]
         if textile:
             waves = []
-            for axis, freq in [('X',5.1), ('Y',2.7)]:
+            for axis, freq in repeats.items():
                 w = nodes.new('ShaderNodeTexWave')
                 w.bands_direction = axis
                 w.inputs['Scale'].default_value = freq
