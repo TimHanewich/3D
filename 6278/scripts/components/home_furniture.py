@@ -130,7 +130,11 @@ def cabinet(root,w,d,h,rows,base):
     for i,(n,width,height) in enumerate(rows):
         box('Face rail',0,front+.3,z-rail/2,span,.6,rail)
         z -= rail+height/2+.09
-        gap = (span-n*(width+.18))/(n+1)
+        # Leave .09 inch on each side of every drawer. Allocate all
+        # remaining space in paired rows to the centre stile.
+        if n == 1:
+            width = span - .18
+        gap = span - n*(width+.18)
         for j in range(n):
             x = (j-(n-1)/2)*(width+.18+gap)
             box('Drawer front' if height>1 else 'Pull-out tray',x,front+.31,z,width,.5,height)
@@ -200,4 +204,56 @@ bed(piece('Farmhouse bed',.25+(MATTRESS[1]+7.5)*.0127,center,pi/2),*MATTRESS)
 for sign in (-1,1):
     cabinet(piece('Nightstand',.49,center+sign*(MATTRESS[0]/2+21)*.0254,pi/2),28.5,18.5,27,[(2,10.5,5),(1,22,5),(1,22,5)],5.5)
 cabinet(piece('Double dresser',4.08,13.88,-pi/2),66,21,36,[(2,29.5,6),(2,29.5,8.5),(2,29.5,8.5)],6)
-cabinet(piece('Tall chest',4.08,16.25,-pi/2),38.5,21,55,[(2,15.5,5)]*2+[(1,32.5,1),(1,32.5,7.5)]+[(1,32.5,10)]*2,6.5)
+# Rear glazing centres in mirrored plan coordinates; leave room for baseboard.
+cabinet(piece('Tall chest',10.06-(6.48+9.08)/2,16.54,0),38.5,21,55,[(2,15.5,5)]*2+[(1,32.5,1),(1,32.5,7.5)]+[(1,32.5,10)]*2,6.5)
+
+
+def turned(parent,label,profile,material):
+    # Radius / height pairs in inches from the tabletop.
+    verts, faces = [], []
+    for j,(r,z) in enumerate(profile):
+        for i in range(96):
+            a = i*pi/48
+            verts.append((r*cos(a),r*sin(a),z))
+            if j:
+                k = j*96+i
+                nxt = j*96+(i+1)%96
+                faces.append((k-96,nxt-96,nxt,k))
+    mesh = bpy.data.meshes.new(label)
+    mesh.from_pydata(verts,[],faces); mesh.update()
+    for face in mesh.polygons: face.use_smooth = True
+    return add(label,mesh,parent,mat=material)
+
+
+linen = finish('Natural linen',(.82,.71,.54))
+tree = linen.node_tree
+if not tree.nodes.get('Shade transmission'):
+    blend = tree.nodes.new('ShaderNodeMixShader')
+    blend.name = 'Shade transmission'
+    blend.inputs[0].default_value = .48
+    diffuse = tree.nodes.new('ShaderNodeBsdfTranslucent')
+    diffuse.inputs[0].default_value = (.95,.83,.65,1)
+    tree.links.new(tree.nodes.get('Principled BSDF').outputs[0],blend.inputs[1])
+    tree.links.new(diffuse.outputs[0],blend.inputs[2])
+    tree.links.new(blend.outputs[0],tree.nodes.get('Material Output').inputs[0])
+
+
+def lamp(table):
+    root = add('Bedside lamp',None,table,(0,1,27))
+    turned(root,'Turned baluster',[(0,0),(3.5,0),(3.6,.12),(3.6,.45),(3.5,.55),(3.2,.58),(3.2,.83),(3,1),(2,1.25),(1.3,1.6),(.92,2),(.85,2.45),(1.35,2.58),(1.4,2.8),(1.22,3),(1.65,3.35),(1.97,3.9),(2.1,4.6),(2,5.4),(1.7,6.3),(1.15,7.6),(.86,8.8),(.76,10.4),(1.05,10.55),(1.07,10.78),(.8,11),(.73,12.4),(.83,13.5),(1.17,14.1),(1.38,14.3),(1.38,14.55),(.65,14.8),(.65,17),(0,17)],upright)
+    turned(root,'Tapered linen',[(7,15),(5.65,25)],linen)
+    for r,z in [(7,15),(5.704,24.6)]:
+        turned(root,'Folded binding',[(r, z),(r+.045,z),(r-.009,z+.4),(r-.054,z+.4)],linen)
+    for angle in (0,2*pi/3,4*pi/3):
+        spoke = part(root,'Shade spider',3.25*cos(angle),3.25*sin(angle),16,6.8,.06,.06,dark,.015)
+        spoke.rotation_euler.z = angle
+    light = bpy.data.lights.new('Warm bedside bulb','POINT')
+    light.energy = 7.5
+    light.color = (1,.61,.32)
+    light.shadow_soft_size = .045
+    add('Bedside bulb',light,root,(0,0,19.5))
+
+
+for table in list(col.objects):
+    if table.get('farmhouse') and table.name.startswith('Nightstand'):
+        lamp(table)
