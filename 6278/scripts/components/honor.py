@@ -894,8 +894,7 @@ def interior_door_leaf(name, hinge, direction, width, height, mat):
             b = hinge + along * (width - 0.10) + side * (sign * 0.022) + Vector((0, 0, low))
             g.prism([a, b, b + Vector((0, 0, high - low)),
                      a + Vector((0, 0, high - low))], side * (sign * 0.009))
-        p = hinge + along * (width - 0.10) + side * (sign * 0.045) + Vector((0, 0, 1.0))
-        beam(name + ' lever', p, p - along * 0.115, 0.022, 0.022, M['metal'])
+        chrome_set(name, hinge + along*(width-.061) + Vector((0,0,1)), -along, side*sign)
     return g.finish(name + ' static door leaf', mat, 0.002)
 
 
@@ -911,6 +910,69 @@ def interior_tube(name, a, b, radius, mat, sides=16):
     g = Geometry()
     g.prism(ring, direction)
     return g.finish('Interior | ' + name, mat)
+
+
+def chrome_set(name, origin, toward_hinge, normal, entry=None):
+    """Reference hardware profiles in mm relative to latch spindle."""
+    chrome = M['chrome']
+    up = Vector((0,0,1))
+    face = 22 if entry else 21
+    def p(x,d,z):
+        return origin + .001*(toward_hinge*x + normal*d + up*z)
+    def block(label,x,d,z,w,t,h,r=1,mat=chrome):
+        g = Geometry()
+        ring = [p(x+i*w/2,d-t/2,z+j*h/2) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))]
+        if toward_hinge.cross(up).dot(normal)<0:
+            ring.reverse()
+        g.prism(ring,normal*(t*.001))
+        g.finish(name+' | '+label,mat,r*.001)
+    def disc(label,z,a,b,r,mat=chrome):
+        interior_tube(name+' '+label,p(0,a,z),p(0,b,z),r*.001,mat,40)
+    if entry!='outside':
+        block('square rose',0,face+4,0,68,8,76 if entry else 68,2)
+        for z in (-24,24):
+            disc('fastener',z,face+8,face+9.7,3.2)
+            block('slot',0,face+9.8,z,4,.25,.6,.08,M['int_dark'])
+        disc('stepped collar',0,face+8,35,18)
+        disc('bearing',0,35,37,15,M['int_dark'])
+        disc('spindle',0,37,78,13)
+        block('blade lever',52,75,0,128,19,13,2)
+        if entry:
+            block('deadbolt case',0,35,151,72,26,143,6)
+            disc('thumbturn base',125,48,54,21)
+            block('thumbturn',0,62,125,13,18,41,4)
+        return
+
+    block('thumb latch plate',0,28,15,68,12,111,3)
+    block('lower plate',0,28,-226,58,12,61,3)
+    for z in (0,-226):
+        block('pull return',0,61,z,23,56,19,3)
+    block('entry grip',0,90,-113,22,23,246,3)
+    block('thumb pad',0,52,44,32,40,7,2)
+    block('keypad housing',0,34,164,79,24,159,7)
+    block('glass touchscreen',0,47,192,69,4,89,1.9,M['int_dark'])
+    disc('lock rim',116,46,52,25)
+    disc('lock reveal',116,52,53,21,M['int_dark'])
+    disc('cylinder',116,53,57,20)
+    disc('plug',116,57,59,10)
+    block('keyway',0,59.3,116,2,.7,12,.25,M['int_dark'])
+    blue = material('Entry | blue keypad',(.035,.14,.96))
+    shader = blue.node_tree.nodes.get('Principled BSDF')
+    shader.inputs['Emission Color'].default_value = (.035,.14,.96,1)
+    shader.inputs['Emission Strength'].default_value = 1.4
+    for row,text in enumerate(('SCHLAGE','1   2   3','4   5   6','7   8   9','✓   0   ×')):
+        font = bpy.data.curves.new('Touch legend','FONT')
+        font.body = text
+        font.align_x = font.align_y = 'CENTER'
+        font.size = .006 if not row else .014
+        font.materials.append(blue if row else chrome)
+        obj = bpy.data.objects.new('Entry | '+text,font)
+        COL.objects.link(obj)
+        pos = p(0,49.4,228-row*17)
+        if RIGHT_HAND_GARAGE:
+            pos.x = W-pos.x
+        obj.location = pos
+        obj.rotation_euler.x = math.pi/2
 
 
 def entry_door(f, op):
@@ -929,9 +991,8 @@ def entry_door(f, op):
            M['concrete'], .002)
 
     # Hinge at the stair-side jamb; the latch follows the free edge.
-    opened = BUILD_FIRST_FLOOR and FIRST_FLOOR_OPEN_DOORS
-    hinge = f.p(b-.048 if opened else b-.028, -.205 if opened else -.179, z+.025)
-    along, outward = (-f.n, -f.u) if opened else (-f.u, f.n)
+    hinge = f.p(b-.028, -.179, z+.025)
+    along, outward = -f.u, f.n
     w, h = op['w']-.056, DOOR_HEIGHT
     leaf = Facade('SkyDiving entry', hinge, along, outward, w)
     base = hinge.z
@@ -971,13 +1032,9 @@ def entry_door(f, op):
     # Lightweight opaque stand-in: no transmission or refraction rays.
     frost = material('Front entry | matte privacy insert', (.92, .95, .97))
     leaf.part('frosted privacy glass',left,right,-.005,.005,low,high,frost)
-    for sign in (-1,1):
-        def point(d, height, offset=0):
-            return leaf.p(w-.071-offset,sign*d,base+height)
-        for height in (1.0,1.145):
-            interior_tube('entry rose',point(.022,height),point(.034,height),.034,M['metal'],32)
-        interior_tube('entry latch',point(.034,1),point(.078,1),.014,M['metal'])
-        beam('Entry lever',point(.073,1),point(.073,1,.108),.021,.019,M['metal'])
+    latch = leaf.p(w-.071,0,base+1)
+    chrome_set('Entry inside', latch, -along, -outward, 'inside')
+    chrome_set('Entry outside', latch, -along, outward, 'outside')
 
 
 # ---------------------- roofs / clipped shingle geometry ---------------------
@@ -1560,11 +1617,7 @@ def french_leaf(name, hinge, direction, width, height, mat):
             rail(a, b, h-.011, h+.011, .025)
     leaf = g.finish(name + ' ten-light French leaf', mat, .0015)
     for side in (-1, 1):
-        def at(depth, offset=0):
-            return f.p(width-.056-offset, side*depth, z+1.015)
-        interior_tube(name+' round rose', at(.021), at(.03), .031, M['int_steel'])
-        interior_tube(name+' latch', at(.03), at(.071), .013, M['metal'])
-        interior_tube(name+' lever', at(.066), at(.071,.106), .01, M['int_steel'])
+        chrome_set(name, f.p(width-.056,0,z+1.015), -f.u, f.n*side)
     return leaf
 
 
@@ -2145,8 +2198,7 @@ def build_first_floor_fixtures():
     for height in (0.35, 0.75, 1.15, 1.55, 1.95):
         box('Interior | pantry shelving', (3.27, MUD_WALL_Y + 0.09, z + height),
             (GARAGE_EXTENSION_X - 0.10, SERVICE_REAR_Y - 0.09, z + height + 0.024), M['int_trim'])
-    box('Interior | service vestibule bench', (0.23, 11.25, z + 0.39),
-        (0.65, 11.94, z + 0.44), M['int_wood'])
+
 
     # Narrow powder room: vanity toward the entry, WC toward the stair landing.
     cx = (STAIR_X0 + 0.075 + W - 0.205) / 2
