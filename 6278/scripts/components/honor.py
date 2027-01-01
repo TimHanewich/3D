@@ -771,6 +771,32 @@ def window(f, op, slider=False):
     a, b = op['u'] - op['w'] / 2, op['u'] + op['w'] / 2
     z, t, c = op['z'], op['z'] + op['h'], op['u']
     surround(f, op, width=0.07 if op['shutters'] else 0.095)
+    if slider:
+        # Low plan X is the kitchen end, before the house-wide mirror.
+        frame = Geometry()
+        for l, r in ((a,a+.046),(b-.046,b)):
+            f.solid(frame,l,r,-.205,-.012,z,t)
+        for lo, hi in ((z,z+.035),(t-.048,t)):
+            f.solid(frame,a+.046,b-.046,-.205,-.012,lo,hi)
+        label = f.name + ' | ' + op['name']
+        frame.finish(label+' perimeter', M['wood'], .001)
+        pitch = (b-a-.092)/3
+        for i in range(3):
+            shift = .67*pitch if i == 0 else 0
+            depth = -.127 if i == 0 else -.053
+            l = a+.046+i*pitch+shift
+            r = l+pitch
+            lo, hi = z+.035, t-.048
+            sash = Geometry()
+            for x in (l,r-.032):
+                f.solid(sash,x,x+.032,depth-.024,depth+.024,lo,hi)
+            for h in (lo,hi-.04):
+                f.solid(sash,l+.032,r-.032,depth-.024,depth+.024,h,h+.04)
+            pane = label+' panel %d' % (i+1)
+            sash.finish(pane+' sash', M['wood'], .001)
+            glass_panel(pane+' glazing', [f.p(x,depth,h) for x,h in
+                        ((l+.032,lo+.04),(r-.032,lo+.04),(r-.032,hi-.04),(l+.032,hi-.04))])
+        return
     # Glass stays transparent even when an interior build is disabled.
     clear = FIRST_FLOOR_CLEAR_GLASS if z < UPPER_FLOOR - 0.1 else SECOND_FLOOR_CLEAR_GLASS
     if not clear:
@@ -803,11 +829,7 @@ def window(f, op, slider=False):
         f.solid(g, l, r, -0.085, -0.012, z, t)
     for low, high in ((z, z + 0.048), (t - 0.048, t)):
         f.solid(g, a + 0.046, b - 0.046, -0.085, -0.012, low, high)
-    if slider:
-        for i in (1, 2):
-            u = a + (b - a) * i / 3
-            f.solid(g, u - 0.026, u + 0.026, -0.071, -0.004, z, t)
-    elif op['w'] > 2.0:
+    if op['w'] > 2.0:
         # Great-room triple grouping.
         for i in (1, 2):
             u = a + (b - a) * i / 3
@@ -1029,9 +1051,26 @@ def entry_door(f, op):
             [(0,.021),(0,.024),(.009,.029),(.017,.029),(.034,.021)])
 
     # Privacy glazing is deliberately distinct from the frame-only window materials.
-    # Lightweight opaque stand-in: no transmission or refraction rays.
-    frost = material('Front entry | matte privacy insert', (.92, .95, .97))
-    leaf.part('frosted privacy glass',left,right,-.005,.005,low,high,frost)
+    # One scattering interface inside the glazing bead. Translucent BSDF
+    # passes diffuse daylight in Cycles without a clear line of sight.
+    frost = material('Front entry | satin etched glass', (.75,.79,.8), .36)
+    tree = frost.node_tree
+    surface = tree.nodes.get('Principled BSDF')
+    surface.inputs['Transmission Weight'].default_value = .9
+    surface.inputs['IOR'].default_value = 1.46
+    scatter = tree.nodes.new('ShaderNodeBsdfTranslucent')
+    scatter.inputs['Color'].default_value = (.91,.95,.96,1)
+    mix = tree.nodes.new('ShaderNodeMixShader')
+    mix.inputs[0].default_value = .82
+    tree.links.new(surface.outputs[0],mix.inputs[1])
+    tree.links.new(scatter.outputs[0],mix.inputs[2])
+    tree.links.new(mix.outputs[0],tree.nodes.get('Material Output').inputs['Surface'])
+    pane = Geometry()
+    pane.vertices.extend(tuple(leaf.p(x,0,z)) for x,z in
+                         ((left,low),(right,low),(right,high),(left,high)))
+    pane.faces.append((0,1,2,3))
+    pane.indices.append(0)
+    pane.finish('SkyDiving entry | frosted privacy glass', frost)
     latch = leaf.p(w-.071,0,base+1)
     chrome_set('Entry inside', latch, -along, -outward, 'inside')
     chrome_set('Entry outside', latch, -along, outward, 'outside')
