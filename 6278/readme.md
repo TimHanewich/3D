@@ -5,6 +5,7 @@
 - [December 28, 2026 video](https://github.com/TimHanewich/3D/releases/download/617c55f5/export10001-4244.mp4): Cycles, 672x378, 24 fps, 32 max samples
 - [December 29, 2026 stills](https://imgur.com/a/IptJfMD)
 - [December 29, 2026 video of pool area](https://github.com/TimHanewich/3D/releases/download/af146a8b/export12093-2520.mp4)
+- [December 31, 2026](https://imgur.com/a/3ifGbWb) - all in 4k
 
 ## When Rendering
 
