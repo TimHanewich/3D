@@ -3,7 +3,7 @@ import bpy, bmesh
 from math import pi, sin, cos, sqrt, exp
 from mathutils import Matrix
 
-MATTRESS = (39, 75)  # README twin; use (76, 80) for a king
+MATTRESS = (76, 80)  # US king; retain Farmhouse frame heights and trim allowances
 name = 'HONOR | Primary furniture'
 col = bpy.data.collections.get(name)
 if not col:
