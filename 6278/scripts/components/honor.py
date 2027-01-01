@@ -794,8 +794,26 @@ def window(f, op, slider=False):
                 f.solid(sash,l+.032,r-.032,depth-.024,depth+.024,h,h+.04)
             pane = label+' panel %d' % (i+1)
             sash.finish(pane+' sash', M['wood'], .001)
-            glass_panel(pane+' glazing', [f.p(x,depth,h) for x,h in
+            if i == 0:
+                # Dedicated thin-sheet shader survives the frame-only window cleanup.
+                clear_slider = material('Lanai | clear safety glass', (.94,.98,1), .055)
+                tree = clear_slider.node_tree
+                bs = tree.nodes.get('Principled BSDF')
+                bs.inputs['Metallic'].default_value = 1
+                through = tree.nodes.new('ShaderNodeBsdfTransparent')
+                through.inputs[0].default_value = (.985,.997,1,1)
+                fresnel = tree.nodes.new('ShaderNodeFresnel')
+                fresnel.inputs['IOR'].default_value = 1.5
+                mix = tree.nodes.new('ShaderNodeMixShader')
+                tree.links.new(fresnel.outputs[0],mix.inputs[0])
+                tree.links.new(through.outputs[0],mix.inputs[1])
+                tree.links.new(bs.outputs[0],mix.inputs[2])
+                tree.links.new(mix.outputs[0],tree.nodes.get('Material Output').inputs['Surface'])
+            sheet = glass_panel(pane+' glazing', [f.p(x,depth,h) for x,h in
                         ((l+.032,lo+.04),(r-.032,lo+.04),(r-.032,hi-.04),(l+.032,hi-.04))])
+            sheet.data.materials[0] = clear_slider
+            sheet['finish'] = 'Clear thin glass with Fresnel reflections'
+            sheet['glass_opacity'] = .04
         return
     # Glass stays transparent even when an interior build is disabled.
     clear = FIRST_FLOOR_CLEAR_GLASS if z < UPPER_FLOOR - 0.1 else SECOND_FLOOR_CLEAR_GLASS
@@ -3117,7 +3135,7 @@ for obj in list(COL.objects):
         if data.users == 0:
             bpy.data.meshes.remove(data)
         removed_glazing += int(is_pane)
-COL['glazing_finish'] = 'Frame-only openings; no window, slider or shower glass panes'
+COL['glazing_finish'] = 'Clear lanai slider panes; frame-only windows and shower'
 COL['glazing_opacity'] = 0.0
 COL['removed_glazing_meshes'] = removed_glazing
 print('Frame-only glazing: removed %d pane objects.' % removed_glazing)
@@ -3128,7 +3146,7 @@ bpy.context.view_layer.update()
 print('Honor FH-1 house created: %d objects in %s, including %d lights.' %
       (len(COL.objects), COLLECTION_NAME, sum(o.type == 'LIGHT' for o in COL.objects)))
 print('Front is -Y. Unseen elevations and roof dimensions are approximations.')
-print('Glazing: empty openings with frames and window grids retained; no glass panes.')
+print('Glazing: clear lanai sliders, satin entry insert, frame-only windows and shower.')
 print('GLB: re-export the rebuilt house to apply frame-only glazing.')
 if BUILD_FIRST_FLOOR:
     print('First-floor interior added; mirrored with the right-hand garage: %s.' % RIGHT_HAND_GARAGE)
