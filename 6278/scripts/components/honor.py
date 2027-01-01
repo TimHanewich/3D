@@ -2407,7 +2407,7 @@ def build_master_shower_tile_floor(name, rect, floor_z):
                     tiles.prism([(x, y, height(x, y)) for x, y in polygon],
                                 (0, 0, -thickness))
     grout.finish(name + ' | recessed grout and setting bed', M['int_grout'])
-    obj = tiles.finish(name + ' | individual 2 x 2 inch floor tiles', M['int_tile'])
+    obj = tiles.finish(name + ' | individual 2 x 2 inch floor tiles', M['tile_white'])
     obj['tile_side_m'] = tile_size
     obj['grout_joint_m'] = joint
     obj['walkable'] = True
@@ -2682,7 +2682,8 @@ def build_second_floor():
          (UP_REACHIN_X, UP_BED3_CLOSET_REAR), ((0.35, 1.50, 'bypass', False, 1),)),
         ('bedroom 3 hall entry', (UP_REACHIN_X, UP_HALL_REAR), (bx, UP_HALL_REAR),
          ((0.14, 0.86, 'swing', True, 1),)),
-        ('bedroom 3 and service spine', (bx, UP_HALL_REAR), (bx, UP_BED3_REAR), ()),
+        # Mirror bedroom 2: butt the spine against the hall wall, avoiding duplicate corner fills.
+        ('bedroom 3 and service spine', (bx, UP_HALL_REAR + HALF_WALL), (bx, UP_BED3_REAR), ()),
         ('bedroom 3 rear', (inset, UP_BED3_REAR), (bx, UP_BED3_REAR), ()),
         ('utility hall entry', (bx, UP_HALL_REAR), (sx, UP_HALL_REAR),
          ((sx - bx - 0.92, 0.78, 'swing', True, 1),)),
