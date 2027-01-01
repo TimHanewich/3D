@@ -227,10 +227,12 @@ def turned(parent,label,profile,material):
 
 linen = finish('Natural linen',(.82,.71,.54))
 tree = linen.node_tree
-if not tree.nodes.get('Shade transmission'):
+if tree.nodes.get('Shade transmission'):
+    tree.nodes['Shade transmission'].inputs[0].default_value = .68
+else:
     blend = tree.nodes.new('ShaderNodeMixShader')
     blend.name = 'Shade transmission'
-    blend.inputs[0].default_value = .48
+    blend.inputs[0].default_value = .68
     diffuse = tree.nodes.new('ShaderNodeBsdfTranslucent')
     diffuse.inputs[0].default_value = (.95,.83,.65,1)
     tree.links.new(tree.nodes.get('Principled BSDF').outputs[0],blend.inputs[1])
@@ -248,7 +250,7 @@ def lamp(table):
         spoke = part(root,'Shade spider',3.25*cos(angle),3.25*sin(angle),16,6.8,.06,.06,dark,.015)
         spoke.rotation_euler.z = angle
     light = bpy.data.lights.new('Warm bedside bulb','POINT')
-    light.energy = 7.5
+    light.energy = 30.0
     light.color = (1,.61,.32)
     light.shadow_soft_size = .045
     add('Bedside bulb',light,root,(0,0,19.5))
